@@ -37,7 +37,7 @@ public class EmpleadoDAO {
                 e.setApPaterno(CifradoAES.descifrar(rs.getString("ap_paterno")));
                 e.setApMaterno(CifradoAES.descifrar(rs.getString("ap_materno")));
                 e.setRolId((Integer) rs.getObject("rol_id"));
-                e.setBloqueado((Integer)rs.getObject("bloqueado"));
+                e.setBloqueado((Short)rs.getShort("bloqueado"));
                 e.setIntentosFallidos((Integer) rs.getObject("intentos_fallidos"));
                 e.setUltimoIntento(rs.getTimestamp("ultimo_intento"));
                 e.setCreadoEn(rs.getTimestamp("creado_en"));
@@ -48,7 +48,7 @@ public class EmpleadoDAO {
     }
 
     public boolean insertar(Empleado emp) {
-        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, 0, NOW())";
+        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, ?, NOW())";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1,emp.getEmpleadoId());
@@ -78,7 +78,7 @@ public class EmpleadoDAO {
                     e.setClaveHash(CifradoAES.descifrar(rs.getString("clave_hash")));
                     e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                     e.setRolId((Integer) rs.getObject("rol_id"));
-                    e.setBloqueado((Integer) rs.getObject("bloqueado"));
+                    e.setBloqueado((Short) rs.getShort("bloqueado"));
                     e.setIntentosFallidos((Integer) rs.getObject("intentos_fallidos"));
                     return e;
                 }
