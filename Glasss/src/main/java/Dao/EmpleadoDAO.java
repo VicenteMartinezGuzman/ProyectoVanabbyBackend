@@ -49,7 +49,7 @@ public class EmpleadoDAO {
     }
 
     public static boolean insertar(Empleado emp) {
-        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, 0, NOW())";
+        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?,?,?,?,?,?,0,0,NOW())";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1,emp.getEmpleadoId());
@@ -59,9 +59,15 @@ public class EmpleadoDAO {
             ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
             ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
             ps.setInt(7, emp.getRolId());
+           
+
             return ps.executeUpdate()> 0;
+            
+            
             } catch (SQLException e) { e.printStackTrace(); return false; }
     }
+    
+    
     
     
 
@@ -88,7 +94,8 @@ public class EmpleadoDAO {
         } catch (SQLException e) { e.printStackTrace(); }
         return null;
     }
-
+   
+   
         
 }
 

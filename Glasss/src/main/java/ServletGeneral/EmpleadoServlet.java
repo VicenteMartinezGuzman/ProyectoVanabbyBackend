@@ -24,18 +24,25 @@ public class EmpleadoServlet extends BaseServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         enviarJson(res, HttpServletResponse.SC_OK, dao.listar());
+   
     }
-
+    
+    
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
         String ruta = req.getPathInfo();
-
+        
+        
         if ("/login".equals(ruta)) {
             Empleado credenciales = gson.fromJson(req.getReader(), Empleado.class);
-            Empleado encontrado = dao.buscarPorUsuario(credenciales.getNombreUsuario());
-            log(credenciales.getClaveHash()+" Esta son las credenciales que me llegeron desde Frontend");
-            log(encontrado.getClaveHash()+" Esta son las credenciales que me llegeron desde Frontend");
 
+            if (credenciales == null || credenciales.getNombreUsuario() == null || credenciales.getClaveHash() == null) {
+                enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "Faltan credenciales.");
+                return;
+            }
+
+            Empleado encontrado = dao.buscarPorUsuario(credenciales.getNombreUsuario());
+          
             if (encontrado == null) {
                 enviarMensaje(res, HttpServletResponse.SC_UNAUTHORIZED, false, "Usuario no encontrado.");
                 return;
@@ -44,15 +51,15 @@ public class EmpleadoServlet extends BaseServlet {
                 enviarMensaje(res, HttpServletResponse.SC_FORBIDDEN, false, "Usuario bloqueado.");
                 return;
             }
-            if (encontrado.getClaveHash().equals(CifradoAES.cifrar(credenciales.getClaveHash()))) {
-                encontrado.setClaveHash(null);
+            if (encontrado.getClaveHash() != null && encontrado.getClaveHash().equals(credenciales.getClaveHash())) {
+                encontrado.setClaveHash(null); // Limpia la clave antes de devolver el JSON al cliente
                 enviarJson(res, HttpServletResponse.SC_OK, encontrado);
             } else {
                 enviarMensaje(res, HttpServletResponse.SC_UNAUTHORIZED, false, "Contraseña incorrecta.");
             }
             return;
         }
-
+        
         Empleado nuevo = gson.fromJson(req.getReader(), Empleado.class);
         if (dao.insertar(nuevo)) {
             enviarMensaje(res, HttpServletResponse.SC_CREATED, true, "Empleado registrado.");
