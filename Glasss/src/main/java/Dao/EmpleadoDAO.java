@@ -60,7 +60,7 @@ public class EmpleadoDAO {
             ps.setObject(7, emp.getRolId(), Types.INTEGER);
             
             
-            return ps.executeUpdate() > 0;
+            return ps.executeUpdate()> 0;
             } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
