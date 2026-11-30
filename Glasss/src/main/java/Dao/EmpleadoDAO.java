@@ -69,7 +69,7 @@ public class EmpleadoDAO {
         String sql = "SELECT * FROM empleado WHERE nombre_usuario = ?";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, usuario);
+            ps.setString(1, CifradoAES.cifrar(usuario));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Empleado e = new Empleado();
