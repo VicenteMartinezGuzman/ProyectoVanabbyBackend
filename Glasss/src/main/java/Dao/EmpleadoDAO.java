@@ -47,15 +47,16 @@ public class EmpleadoDAO {
     }
 
     public boolean insertar(Empleado emp) {
-        String sql = "INSERT INTO empleado (nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?, ?, ?, ?, ?, ?, 0, 0, NOW())";
+        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, 0, NOW())";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, CifradoAES.cifrar(emp.getNombreUsuario()));
-            ps.setString(2, CifradoAES.cifrar(emp.getClaveHash()));
-            ps.setString(3, CifradoAES.cifrar(emp.getNombre()));
-            ps.setString(4, CifradoAES.cifrar(emp.getApPaterno()));
-            ps.setString(5, CifradoAES.cifrar(emp.getApMaterno()));
-            ps.setObject(6, emp.getRolId(), Types.INTEGER);
+            ps.setInt(1,emp.getEmpleadoId());
+            ps.setString(2, CifradoAES.cifrar(emp.getNombreUsuario()));
+            ps.setString(3, CifradoAES.cifrar(emp.getClaveHash()));
+            ps.setString(4, CifradoAES.cifrar(emp.getNombre()));
+            ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
+            ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
+            ps.setObject(7, emp.getRolId(), Types.INTEGER);
             return ps.executeUpdate() > 0;
             } catch (SQLException e) { e.printStackTrace(); return false; }
     }
