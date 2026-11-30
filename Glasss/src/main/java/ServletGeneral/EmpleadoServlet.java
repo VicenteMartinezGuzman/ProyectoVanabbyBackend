@@ -15,7 +15,6 @@ import java.io.IOException;
  *
  * @author vicen
  */
-
 @WebServlet(urlPatterns = {"/api/empleados", "/api/empleados/*"})
 public class EmpleadoServlet extends BaseServlet {
 
@@ -58,5 +57,8 @@ public class EmpleadoServlet extends BaseServlet {
             enviarMensaje(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, false, "Error al registrar empleado.");
         }
     }
-}
 
+    
+    
+    
+}

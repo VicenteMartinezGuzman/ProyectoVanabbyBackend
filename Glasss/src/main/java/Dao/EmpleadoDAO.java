@@ -57,7 +57,7 @@ public class EmpleadoDAO {
             ps.setString(5, CifradoAES.cifrar(emp.getApMaterno()));
             ps.setObject(6, emp.getRolId(), Types.INTEGER);
             return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+            } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public Empleado buscarPorUsuario(String usuario) {
