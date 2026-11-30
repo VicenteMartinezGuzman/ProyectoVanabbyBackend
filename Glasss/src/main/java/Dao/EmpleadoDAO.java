@@ -48,7 +48,7 @@ public class EmpleadoDAO {
     }
 
     public boolean insertar(Empleado emp) {
-        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, ?, NOW())";
+        String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, 0, NOW())";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1,emp.getEmpleadoId());
@@ -58,7 +58,6 @@ public class EmpleadoDAO {
             ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
             ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
             ps.setObject(7, emp.getRolId(), Types.INTEGER);
-            ps.setInt(8, emp.getIntentosFallidos());
             
             
             return ps.executeUpdate() > 0;
