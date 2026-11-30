@@ -34,7 +34,7 @@ public class EmpleadoDAO {
                 Empleado e = new Empleado();
                 e.setEmpleadoId(rs.getInt("empleado_id"));
                 e.setNombreUsuario(CifradoAES.descifrar(rs.getString("nombre_usuario")));
-                e.setClaveHash(CifradoAES.descifrar(rs.getString("clave_hash")));
+                e.setClaveHash(rs.getString("clave_hash"));
                 e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                 e.setApPaterno(CifradoAES.descifrar(rs.getString("ap_paterno")));
                 e.setApMaterno(CifradoAES.descifrar(rs.getString("ap_materno")));
