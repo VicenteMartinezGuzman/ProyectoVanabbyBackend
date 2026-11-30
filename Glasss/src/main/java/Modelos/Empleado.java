@@ -22,7 +22,7 @@ public class Empleado {
     private String apPaterno;
     private String apMaterno;
     private Integer rolId; // FK -> rol
-    private Short bloqueado;
+    private Integer bloqueado;
     private Integer intentosFallidos;
     private Timestamp ultimoIntento;
     private Timestamp creadoEn;
@@ -87,11 +87,11 @@ public class Empleado {
         this.rolId = rolId;
     }
 
-    public Short getBloqueado() {
+    public Integer getBloqueado() {
         return bloqueado;
     }
 
-    public void setBloqueado(Short bloqueado) {
+    public void setBloqueado(Integer bloqueado) {
         this.bloqueado = bloqueado;
     }
 

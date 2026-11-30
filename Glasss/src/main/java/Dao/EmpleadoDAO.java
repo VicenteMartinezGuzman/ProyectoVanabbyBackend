@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -36,7 +37,7 @@ public class EmpleadoDAO {
                 e.setApPaterno(CifradoAES.descifrar(rs.getString("ap_paterno")));
                 e.setApMaterno(CifradoAES.descifrar(rs.getString("ap_materno")));
                 e.setRolId((Integer) rs.getObject("rol_id"));
-                e.setBloqueado((Short) rs.getObject("bloqueado"));
+                e.setBloqueado((Integer)rs.getObject("bloqueado"));
                 e.setIntentosFallidos((Integer) rs.getObject("intentos_fallidos"));
                 e.setUltimoIntento(rs.getTimestamp("ultimo_intento"));
                 e.setCreadoEn(rs.getTimestamp("creado_en"));
@@ -57,6 +58,9 @@ public class EmpleadoDAO {
             ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
             ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
             ps.setObject(7, emp.getRolId(), Types.INTEGER);
+            ps.setInt(8, emp.getIntentosFallidos());
+            
+            
             return ps.executeUpdate() > 0;
             } catch (SQLException e) { e.printStackTrace(); return false; }
     }
@@ -74,7 +78,7 @@ public class EmpleadoDAO {
                     e.setClaveHash(CifradoAES.descifrar(rs.getString("clave_hash")));
                     e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                     e.setRolId((Integer) rs.getObject("rol_id"));
-                    e.setBloqueado((Short) rs.getObject("bloqueado"));
+                    e.setBloqueado((Integer) rs.getObject("bloqueado"));
                     e.setIntentosFallidos((Integer) rs.getObject("intentos_fallidos"));
                     return e;
                 }
