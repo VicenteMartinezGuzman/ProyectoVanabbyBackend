@@ -31,6 +31,7 @@ public abstract class BaseServlet extends HttpServlet {
     @Override
     protected void service(HttpServletRequest req, HttpServletResponse res)
             throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8"); 
         prepararRespuesta(res);
         
         if ("PATCH".equalsIgnoreCase(req.getMethod())) {
