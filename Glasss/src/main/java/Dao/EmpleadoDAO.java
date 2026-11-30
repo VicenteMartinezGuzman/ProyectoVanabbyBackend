@@ -70,12 +70,14 @@ public class EmpleadoDAO {
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, CifradoAES.cifrar(usuario));
+            
+            
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     Empleado e = new Empleado();
                     e.setEmpleadoId(rs.getInt("empleado_id"));
                     e.setNombreUsuario(CifradoAES.descifrar(rs.getString("nombre_usuario")));
-                    e.setClaveHash(CifradoAES.descifrar(rs.getString("clave_hash")));
+                    e.setClaveHash(rs.getString("clave_hash"));
                     e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                     e.setRolId((Integer) rs.getObject("rol_id"));
                     e.setBloqueado((Short) rs.getShort("bloqueado"));

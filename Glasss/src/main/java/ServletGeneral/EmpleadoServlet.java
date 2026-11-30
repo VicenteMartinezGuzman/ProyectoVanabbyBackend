@@ -4,6 +4,7 @@
  */
 package ServletGeneral;
 
+import ConexionDB.CifradoAES;
 import Dao.EmpleadoDAO;
 import Modelos.Empleado;
 import jakarta.servlet.annotation.WebServlet;
@@ -32,6 +33,8 @@ public class EmpleadoServlet extends BaseServlet {
         if ("/login".equals(ruta)) {
             Empleado credenciales = gson.fromJson(req.getReader(), Empleado.class);
             Empleado encontrado = dao.buscarPorUsuario(credenciales.getNombreUsuario());
+            log(credenciales.getClaveHash()+" Esta son las credenciales que me llegeron desde Frontend");
+            log(encontrado.getClaveHash()+" Esta son las credenciales que me llegeron desde Frontend");
 
             if (encontrado == null) {
                 enviarMensaje(res, HttpServletResponse.SC_UNAUTHORIZED, false, "Usuario no encontrado.");
@@ -41,7 +44,7 @@ public class EmpleadoServlet extends BaseServlet {
                 enviarMensaje(res, HttpServletResponse.SC_FORBIDDEN, false, "Usuario bloqueado.");
                 return;
             }
-            if (encontrado.getClaveHash().equals(credenciales.getClaveHash())) {
+            if (encontrado.getClaveHash().equals(CifradoAES.cifrar(credenciales.getClaveHash()))) {
                 encontrado.setClaveHash(null);
                 enviarJson(res, HttpServletResponse.SC_OK, encontrado);
             } else {
