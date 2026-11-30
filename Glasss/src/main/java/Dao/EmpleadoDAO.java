@@ -6,6 +6,7 @@ package Dao;
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
 import Modelos.Empleado;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -47,7 +48,7 @@ public class EmpleadoDAO {
         return lista;
     }
 
-    public boolean insertar(Empleado emp) {
+    public static boolean insertar(Empleado emp) {
         String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?, ?, ?, ?, ?, ?, 0, 0, NOW())";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -57,12 +58,12 @@ public class EmpleadoDAO {
             ps.setString(4, CifradoAES.cifrar(emp.getNombre()));
             ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
             ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
-            ps.setObject(7, emp.getRolId(), Types.INTEGER);
-            
-            
+            ps.setInt(7, emp.getRolId());
             return ps.executeUpdate()> 0;
             } catch (SQLException e) { e.printStackTrace(); return false; }
     }
+    
+    
 
     public Empleado buscarPorUsuario(String usuario) {
         String sql = "SELECT * FROM empleado WHERE nombre_usuario = ?";
