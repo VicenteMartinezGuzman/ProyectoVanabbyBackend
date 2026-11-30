@@ -24,7 +24,7 @@ public class EmpleadoDAO {
 
     public List<Empleado> listar() {
         List<Empleado> lista = new ArrayList<>();
-        String sql = "SELECT empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, ultimo_intento, creado_en FROM empleado ORDER BY empleado_id";
+        String sql = "SELECT empleado_id, nombre_usuario, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, ultimo_intento, creado_en FROM empleado ORDER BY empleado_id";
 
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql);
@@ -34,7 +34,6 @@ public class EmpleadoDAO {
                 Empleado e = new Empleado();
                 e.setEmpleadoId(rs.getInt("empleado_id"));
                 e.setNombreUsuario(CifradoAES.descifrar(rs.getString("nombre_usuario")));
-                e.setClaveHash(rs.getString("clave_hash"));
                 e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                 e.setApPaterno(CifradoAES.descifrar(rs.getString("ap_paterno")));
                 e.setApMaterno(CifradoAES.descifrar(rs.getString("ap_materno")));
