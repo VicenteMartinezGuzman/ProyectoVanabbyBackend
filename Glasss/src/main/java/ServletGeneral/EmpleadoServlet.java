@@ -41,7 +41,7 @@ public class EmpleadoServlet extends BaseServlet {
                 return;
             }
 
-            Empleado encontrado = dao.buscarPorUsuario(CifradoAES.cifrar(credenciales.getClaveHash()));// AQUI BUSCA UN DATO UNICO QUE LO IDENTIFIQUE ESTUDIAR
+            Empleado encontrado = dao.buscarPorUsuario(credenciales);// AQUI BUSCA UN DATO UNICO QUE LO IDENTIFIQUE ESTUDIAR
           
             if (encontrado == null) {
                 enviarMensaje(res, HttpServletResponse.SC_UNAUTHORIZED, false, "Usuario no encontrado.");

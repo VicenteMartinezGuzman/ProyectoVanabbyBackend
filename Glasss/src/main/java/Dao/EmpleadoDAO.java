@@ -71,11 +71,11 @@ public class EmpleadoDAO {
     
     
 
-    public Empleado buscarPorUsuario(String usuario) {
+    public Empleado buscarPorUsuario(Empleado usuario) {
         String sql = "SELECT * FROM empleado WHERE nombre_usuario = ?";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, CifradoAES.cifrar(usuario));
+            ps.setString(1, CifradoAES.cifrar(usuario.getNombreUsuario()));
             
             
             try (ResultSet rs = ps.executeQuery()) {
