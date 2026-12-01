@@ -40,19 +40,23 @@ public class ProductoDAO {
     }
 
     public boolean insertar(Producto p) {
-        String sql = "INSERT INTO producto (sku, nombre, descripcion, imagen, categoria_id, precio, tiempo_preparacion_min, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, p.getSku());
-            ps.setString(2, p.getNombre());
-            ps.setString(3, p.getDescripcion());
-            ps.setString(4, p.getImagen());
-            ps.setObject(5, p.getCategoriaId(), Types.INTEGER);
-            ps.setBigDecimal(6, p.getPrecio());
-            ps.setObject(7, p.getTiempoPreparacionMin(), Types.INTEGER);
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+    String sql = "INSERT INTO producto (producto_id, sku, nombre, descripcion, imagen, categoria_id, precio, tiempo_preparacion_min, creado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())";
+    try (Connection con = Conexion.getConexion();
+         PreparedStatement ps = con.prepareStatement(sql)) {
+        ps.setInt(1, p.getProductoId());
+        ps.setString(2, p.getSku());
+        ps.setString(3, p.getNombre());
+        ps.setString(4, p.getDescripcion());
+        ps.setString(5, p.getImagen());
+        ps.setObject(6, p.getCategoriaId(), Types.INTEGER);
+        ps.setBigDecimal(7, p.getPrecio());
+        ps.setObject(8, p.getTiempoPreparacionMin(), Types.INTEGER);
+        return ps.executeUpdate() > 0;
+    } catch (SQLException e) {
+        e.printStackTrace();
+        return false;
     }
+}
 
     public boolean actualizar(Producto p) {
         String sql = "UPDATE producto SET sku=?, nombre=?, descripcion=?, imagen=?, categoria_id=?, precio=?, tiempo_preparacion_min=? WHERE producto_id=?";
