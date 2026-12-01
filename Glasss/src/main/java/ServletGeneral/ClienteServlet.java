@@ -4,6 +4,10 @@ import Dao.ClienteDAO;
 import Dao.DireccionYProveedorDAO;
 import Modelos.Cliente;
 import Modelos.DireccionCliente;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,6 +23,7 @@ import java.util.Map;
 @MultipartConfig
 @WebServlet(urlPatterns = {"/api/clientes", "/api/clientes/*"})
 public class ClienteServlet extends BaseServlet {
+    private static final String JSON_BODY_ATTRIBUTE = ClienteServlet.class.getName() + ".jsonBody";
     private final ClienteDAO dao = new ClienteDAO();
     private final DireccionYProveedorDAO direcciones = new DireccionYProveedorDAO();
 
@@ -82,31 +87,81 @@ public class ClienteServlet extends BaseServlet {
     }
 
     private Cliente leerCliente(HttpServletRequest req) throws IOException, ServletException {
-        if (req.getContentType() == null || !req.getContentType().toLowerCase().startsWith("multipart/form-data")) {
-            return gson.fromJson(req.getReader(), Cliente.class);
+        if (esMultipart(req)) {
+            Cliente c = new Cliente();
+            c.setNombre(campo(req, "nombre")); c.setApPaterno(campo(req, "ap_paterno")); c.setApMaterno(campo(req, "ap_materno"));
+            c.setTelefono(campo(req, "telefono")); c.setCorreo(campo(req, "correo"));
+            Integer id = entero(campo(req, "cliente_id"));
+            if (id != null) c.setClienteId(id);
+            return c;
         }
+
+        JsonObject body = jsonBody(req);
+        if (body == null) return null;
         Cliente c = new Cliente();
-        c.setNombre(campo(req, "nombre")); c.setApPaterno(campo(req, "ap_paterno")); c.setApMaterno(campo(req, "ap_materno"));
-        c.setTelefono(campo(req, "telefono")); c.setCorreo(campo(req, "correo"));
-        String id = campo(req, "cliente_id");
-        if (id != null && !id.isBlank()) try { c.setClienteId(Integer.parseInt(id)); } catch (NumberFormatException ignored) { }
+        c.setNombre(valor(body, "nombre"));
+        c.setApPaterno(valor(body, "ap_paterno", "apPaterno"));
+        c.setApMaterno(valor(body, "ap_materno", "apMaterno"));
+        c.setTelefono(valor(body, "telefono"));
+        c.setCorreo(valor(body, "correo"));
+        Integer id = entero(valor(body, "cliente_id", "clienteId"));
+        if (id != null) c.setClienteId(id);
         return c;
     }
 
     private DireccionCliente leerDireccion(HttpServletRequest req, int clienteId) throws IOException, ServletException {
-        if (req.getContentType() == null || !req.getContentType().toLowerCase().startsWith("multipart/form-data")) return null;
-        String calle = campo(req, "calle");
+        boolean multipart = esMultipart(req);
+        JsonObject body = multipart ? null : jsonBody(req);
+        String calle = multipart ? campo(req, "calle") : valor(body, "calle");
         if (calle == null || calle.isBlank()) return null;
         DireccionCliente d = new DireccionCliente(); d.setClienteId(clienteId);
-        d.setAlias(campo(req, "alias")); d.setCalle(calle); d.setNumero(campo(req, "numero"));
-        d.setColonia(campo(req, "colonia")); d.setCiudad(campo(req, "ciudad"));
-        d.setEstadoGeo(campo(req, "estado_geo")); d.setCp(campo(req, "cp"));
-        String direccionId = campo(req, "direccion_id");
-        if (direccionId != null && !direccionId.isBlank()) try { d.setDireccionId(Integer.parseInt(direccionId)); } catch (NumberFormatException ignored) { }
-        String principal = campo(req, "es_principal");
+        d.setAlias(multipart ? campo(req, "alias") : valor(body, "alias"));
+        d.setCalle(calle);
+        d.setNumero(multipart ? campo(req, "numero") : valor(body, "numero"));
+        d.setColonia(multipart ? campo(req, "colonia") : valor(body, "colonia"));
+        d.setCiudad(multipart ? campo(req, "ciudad") : valor(body, "ciudad"));
+        d.setEstadoGeo(multipart ? campo(req, "estado_geo") : valor(body, "estado_geo", "estadoGeo"));
+        d.setCp(multipart ? campo(req, "cp") : valor(body, "cp"));
+        String direccionId = multipart ? campo(req, "direccion_id") : valor(body, "direccion_id", "direccionId");
+        Integer id = entero(direccionId);
+        if (id != null) d.setDireccionId(id);
+        String principal = multipart ? campo(req, "es_principal") : valor(body, "es_principal", "esPrincipal");
         try { d.setEsPrincipal(principal == null || principal.isBlank() ? (short) 1 : Short.parseShort(principal)); }
         catch (NumberFormatException e) { d.setEsPrincipal((short) 1); }
         return d;
+    }
+
+    private boolean esMultipart(HttpServletRequest req) {
+        return req.getContentType() != null && req.getContentType().toLowerCase().startsWith("multipart/form-data");
+    }
+
+    private JsonObject jsonBody(HttpServletRequest req) throws IOException {
+        Object cache = req.getAttribute(JSON_BODY_ATTRIBUTE);
+        if (cache instanceof JsonObject json) return json;
+        try {
+            JsonElement element = JsonParser.parseReader(req.getReader());
+            if (element == null || !element.isJsonObject()) return null;
+            JsonObject json = element.getAsJsonObject();
+            req.setAttribute(JSON_BODY_ATTRIBUTE, json);
+            return json;
+        } catch (JsonParseException e) {
+            return null;
+        }
+    }
+
+    private String valor(JsonObject body, String... nombres) {
+        if (body == null) return null;
+        for (String nombre : nombres) {
+            JsonElement element = body.get(nombre);
+            if (element != null && !element.isJsonNull()) return element.getAsString();
+        }
+        return null;
+    }
+
+    private Integer entero(String valor) {
+        if (valor == null || valor.isBlank()) return null;
+        try { return Integer.valueOf(valor); }
+        catch (NumberFormatException e) { return null; }
     }
 
     private String campo(HttpServletRequest req, String nombre) throws IOException, ServletException {
