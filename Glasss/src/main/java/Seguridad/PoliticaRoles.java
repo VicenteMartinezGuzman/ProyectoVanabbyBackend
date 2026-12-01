@@ -21,8 +21,11 @@ public final class PoliticaRoles {
     private static final Map<Integer, List<String>> POR_ROL = Map.of(
             1, ADMINISTRADOR,
             2, List.of(
-                    "PEDIDOS_CONSULTAR", "PEDIDOS_GESTIONAR", "PRODUCTOS_CONSULTAR",
-                    "INGREDIENTES_CONSULTAR", "INVENTARIO_CONSULTAR", "RECETAS_CONSULTAR",
+                    "PEDIDOS_CONSULTAR", "PEDIDOS_GESTIONAR",
+                    "PRODUCTOS_CONSULTAR", "PRODUCTOS_GESTIONAR",
+                    "INGREDIENTES_CONSULTAR", "INGREDIENTES_GESTIONAR",
+                    "INVENTARIO_CONSULTAR", "INVENTARIO_GESTIONAR",
+                    "RECETAS_CONSULTAR", "RECETAS_GESTIONAR",
                     "CLIENTES_CONSULTAR"
             ),
             3, List.of(
@@ -32,6 +35,7 @@ public final class PoliticaRoles {
             ),
             4, List.of(
                     "ENVIOS_CONSULTAR", "ENVIOS_GESTIONAR", "PEDIDOS_CONSULTAR",
+                    "PEDIDOS_GESTIONAR",
                     "CLIENTES_CONSULTAR", "PRODUCTOS_CONSULTAR"
             )
     );
