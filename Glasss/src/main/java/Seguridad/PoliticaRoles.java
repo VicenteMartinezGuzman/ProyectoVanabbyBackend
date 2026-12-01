@@ -6,7 +6,7 @@ import java.util.Map;
 /** Permisos de la API definidos en el backend para cada rol del sistema. */
 public final class PoliticaRoles {
     private static final List<String> ADMINISTRADOR = List.of(
-            "CLIENTES_CONSULTAR", "CLIENTES_GESTIONAR", "EMPLEADOS_GESTIONAR",
+            "CLIENTES_CONSULTAR", "CLIENTES_GESTIONAR", "EMPLEADOS_CONSULTAR", "EMPLEADOS_GESTIONAR",
             "PRODUCTOS_CONSULTAR", "PRODUCTOS_GESTIONAR", "INGREDIENTES_CONSULTAR",
             "INGREDIENTES_GESTIONAR", "INVENTARIO_CONSULTAR", "INVENTARIO_GESTIONAR",
             "COMPRAS_CONSULTAR", "COMPRAS_GESTIONAR", "PEDIDOS_CONSULTAR",
@@ -36,7 +36,7 @@ public final class PoliticaRoles {
             4, List.of(
                     "ENVIOS_CONSULTAR", "ENVIOS_GESTIONAR", "PEDIDOS_CONSULTAR",
                     "PEDIDOS_GESTIONAR",
-                    "CLIENTES_CONSULTAR", "PRODUCTOS_CONSULTAR"
+                    "CLIENTES_CONSULTAR", "PRODUCTOS_CONSULTAR", "EMPLEADOS_CONSULTAR"
             )
     );
 

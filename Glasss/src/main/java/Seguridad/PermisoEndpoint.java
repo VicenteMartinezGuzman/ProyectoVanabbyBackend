@@ -13,7 +13,8 @@ final class PermisoEndpoint {
         boolean lectura = "GET".equals(m);
 
         if (p.equals("/api/clientes") || p.startsWith("/api/clientes/")) return lectura ? "CLIENTES_CONSULTAR" : "CLIENTES_GESTIONAR";
-        if (p.equals("/api/empleados") || p.startsWith("/api/empleados/")) return "EMPLEADOS_GESTIONAR";
+        if (p.equals("/api/empleados") || p.startsWith("/api/empleados/"))
+            return lectura ? "EMPLEADOS_CONSULTAR" : "EMPLEADOS_GESTIONAR";
         if (p.equals("/api/productos") || p.startsWith("/api/productos/")) return lectura ? "PRODUCTOS_CONSULTAR" : "PRODUCTOS_GESTIONAR";
         if (p.equals("/api/categorias") || p.startsWith("/api/categorias/")) return lectura ? "PRODUCTOS_CONSULTAR" : "PRODUCTOS_GESTIONAR";
         if (p.startsWith("/api/catalogos/")) return catalogo(p);

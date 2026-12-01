@@ -47,11 +47,13 @@ public class Conexion {
         config.setDriverClassName("org.postgresql.Driver");
         config.setSchema(SCHEMA);
 
-        // Configuración del Pool de conexiones
-        config.setMaximumPoolSize(1);      // Máximo 10 conexiones activas al mismo tiempo
-        config.setMinimumIdle(1);           // Mínimo 2 conexiones listas en espera
+        // ConfiguraciÃ³n del Pool de conexiones
+        // Database connection pool settings
+        // Parallel API requests can exhaust a single connection and time out.
+        config.setMaximumPoolSize(5);      // Maximum simultaneous connections
+        config.setMinimumIdle(2);           // Idle connections kept ready
         config.setIdleTimeout(30000);       // Libera conexiones inactivas tras 30 segundos
-        config.setConnectionTimeout(10000); // Tiempo máximo de espera (10s) si el pool está lleno
+        config.setConnectionTimeout(10000); // Tiempo mÃ¡ximo de espera (10s) si el pool estÃ¡ lleno
 
         dataSource = new HikariDataSource(config);
     }
