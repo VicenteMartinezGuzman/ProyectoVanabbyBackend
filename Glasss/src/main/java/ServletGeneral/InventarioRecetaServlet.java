@@ -9,6 +9,8 @@ import Modelos.Ingrediente;
 import Modelos.InventarioProducto;
 import Modelos.LoteInventario;
 import Modelos.Receta;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,10 +48,11 @@ public class InventarioRecetaServlet extends BaseServlet {
         boolean ok;
         switch (ruta != null ? ruta : "") {
             case "/ingredientes" -> {
-                Ingrediente nuevo = gson.fromJson(req.getReader(), Ingrediente.class);
+                Ingrediente nuevo = leerIngrediente(req);
                 if (nuevo == null || nuevo.getNombre() == null || nuevo.getNombre().isBlank() || nuevo.getUnidadMedidaId() <= 0) {
                     enviarMensaje(res, 400, false, "Nombre y unidad de medida son obligatorios."); return;
                 }
+                if (!valoresIngredienteValidos(nuevo)) { enviarMensaje(res, 400, false, "Costo, existencia y stock mínimo no pueden ser negativos."); return; }
                 Ingrediente guardado = dao.insertarIngrediente(nuevo);
                 if (guardado != null) enviarJson(res, 201, guardado);
                 else enviarMensaje(res, 500, false, "Error al registrar ingrediente.");
@@ -74,10 +77,11 @@ public class InventarioRecetaServlet extends BaseServlet {
             enviarMensaje(res, ok ? 200 : 500, ok, ok ? "Stock actualizado." : "Error al actualizar stock.");
         } else if (ruta != null && ruta.startsWith("/ingredientes/")) {
             Integer id = idIngrediente(ruta);
-            Ingrediente editado = gson.fromJson(req.getReader(), Ingrediente.class);
+            Ingrediente editado = leerIngrediente(req);
             if (id == null || editado == null || editado.getNombre() == null || editado.getNombre().isBlank() || editado.getUnidadMedidaId() <= 0) {
                 enviarMensaje(res, 400, false, "ID, nombre y unidad de medida son obligatorios."); return;
             }
+            if (!valoresIngredienteValidos(editado)) { enviarMensaje(res, 400, false, "Costo, existencia y stock mínimo no pueden ser negativos."); return; }
             editado.setIngredienteId(id);
             if (dao.actualizarIngrediente(id, editado)) enviarJson(res, 200, editado);
             else enviarMensaje(res, 404, false, "Ingrediente no encontrado.");
@@ -99,4 +103,43 @@ public class InventarioRecetaServlet extends BaseServlet {
         try { return Integer.parseInt(ruta.substring("/ingredientes/".length())); }
         catch (NumberFormatException e) { return null; }
     }
+
+    private Ingrediente leerIngrediente(HttpServletRequest req) throws IOException {
+        try {
+            JsonObject body = JsonParser.parseReader(req.getReader()).getAsJsonObject();
+            Ingrediente i = new Ingrediente();
+            i.setNombre(texto(body, "nombre"));
+            i.setUnidadMedidaId(entero(body, "unidadMedidaId", "unidad_medida_id"));
+            i.setCostoPorUnidad(decimal(body, "costoPorUnidad", "costo_por_unidad", "costo"));
+            i.setExistencia(decimal(body, "existencia", "cantidad"));
+            i.setStockMinimo(decimal(body, "stockMinimo", "stock_minimo", "minimo"));
+            i.setCategoria(texto(body, "categoria"));
+            String caducidad = texto(body, "proximaCaducidad", "proxima_caducidad", "caducidad");
+            if (caducidad != null && !caducidad.isBlank()) i.setProximaCaducidad(java.sql.Date.valueOf(caducidad.substring(0, 10)));
+            return i;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String texto(JsonObject body, String... keys) {
+        for (String key : keys) if (body.has(key) && !body.get(key).isJsonNull()) return body.get(key).getAsString();
+        return null;
+    }
+
+    private int entero(JsonObject body, String... keys) {
+        try { String valor = texto(body, keys); return valor == null || valor.isBlank() ? 0 : Integer.parseInt(valor); }
+        catch (RuntimeException e) { return 0; }
+    }
+
+    private java.math.BigDecimal decimal(JsonObject body, String... keys) {
+        try { String valor = texto(body, keys); return valor == null || valor.isBlank() ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(valor); }
+        catch (RuntimeException e) { return null; }
+    }
+
+    private boolean valoresIngredienteValidos(Ingrediente i) {
+        return noNegativo(i.getCostoPorUnidad()) && noNegativo(i.getExistencia()) && noNegativo(i.getStockMinimo());
+    }
+
+    private boolean noNegativo(java.math.BigDecimal valor) { return valor == null || valor.signum() >= 0; }
 }
