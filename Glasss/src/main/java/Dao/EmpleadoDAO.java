@@ -71,27 +71,32 @@ public class EmpleadoDAO {
     
     
 
-    public Empleado buscarPorUsuario(Empleado usuario) {
-        String sql = "SELECT * FROM empleado WHERE nombre_usuario = ?";
+    public Empleado buscarPorUsuario(String usuario) {
+        if (usuario == null) return null;
+        String usuarioBuscado = usuario.trim();
+        String sql = "SELECT empleado_id, nombre_usuario, clave_hash, nombre, rol_id, bloqueado, intentos_fallidos FROM empleado";
+
         try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, CifradoAES.cifrar(usuario.getNombreUsuario()));
-            
-            
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                String nombreDescifrado = CifradoAES.descifrar(rs.getString("nombre_usuario"));
+                if (nombreDescifrado != null && nombreDescifrado.trim().equals(usuarioBuscado)) {
                     Empleado e = new Empleado();
                     e.setEmpleadoId(rs.getInt("empleado_id"));
-                    e.setNombreUsuario(CifradoAES.descifrar(rs.getString("nombre_usuario")));
-                    e.setClaveHash(rs.getString("clave_hash"));
+                    e.setNombreUsuario(nombreDescifrado);
+                    e.setClaveHash(CifradoAES.descifrar(rs.getString("clave_hash")));
                     e.setNombre(CifradoAES.descifrar(rs.getString("nombre")));
                     e.setRolId((Integer) rs.getObject("rol_id"));
-                    e.setBloqueado((Short) rs.getShort("bloqueado"));
+                    e.setBloqueado(rs.getShort("bloqueado"));
                     e.setIntentosFallidos((Integer) rs.getObject("intentos_fallidos"));
                     return e;
                 }
             }
-        } catch (SQLException e) { e.printStackTrace(); }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
         return null;
     }
    
