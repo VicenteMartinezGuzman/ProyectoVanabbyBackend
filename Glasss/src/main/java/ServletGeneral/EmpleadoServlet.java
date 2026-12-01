@@ -24,15 +24,13 @@ public class EmpleadoServlet extends BaseServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         enviarJson(res, HttpServletResponse.SC_OK, dao.listar());
-   
+
     }
-    
-    
+
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
         String ruta = req.getPathInfo();
-        
-        
+
         if ("/login".equals(ruta)) {
             Empleado credenciales = gson.fromJson(req.getReader(), Empleado.class);
 
@@ -42,7 +40,7 @@ public class EmpleadoServlet extends BaseServlet {
             }
 
             Empleado encontrado = dao.buscarPorUsuario(credenciales.getNombreUsuario());// AQUI BUSCA UN DATO UNICO QUE LO IDENTIFIQUE ESTUDIAR
-          
+
             if (encontrado == null) {
                 enviarMensaje(res, HttpServletResponse.SC_UNAUTHORIZED, false, "Usuario no encontrado.");
                 return;
@@ -59,16 +57,25 @@ public class EmpleadoServlet extends BaseServlet {
             }
             return;
         }
-        
+
         Empleado nuevo = gson.fromJson(req.getReader(), Empleado.class);
+
+        if (nuevo.getClaveHash() == null || nuevo.getClaveHash().trim().isEmpty()) {
+            enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "La contraseña (claveHash) es obligatoria.");
+            return;
+        }
+
         if (dao.insertar(nuevo)) {
             enviarMensaje(res, HttpServletResponse.SC_CREATED, true, "Empleado registrado.");
         } else {
             enviarMensaje(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, false, "Error al registrar empleado.");
         }
+
     }
 
-    
-    
-    
+    protected void doD(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        enviarJson(res, HttpServletResponse.SC_OK, dao.listar());
+
+    }
+
 }
