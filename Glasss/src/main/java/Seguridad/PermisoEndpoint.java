@@ -2,7 +2,7 @@ package Seguridad;
 
 import java.util.Locale;
 
-/** Mapea las operaciones HTTP públicas de la API a los permisos almacenados en permiso/rol_permiso. */
+/** Mapea las operaciones HTTP de la API al permiso requerido por la política del backend. */
 final class PermisoEndpoint {
     private PermisoEndpoint() { }
 
