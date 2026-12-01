@@ -57,6 +57,25 @@ public class SeguridadDAO {
         return lista;
     }
 
+    /** Devuelve false también ante errores de base de datos (autorización cerrada por defecto). */
+    public boolean rolTienePermiso(int rolId, String nombrePermiso) {
+        if (rolId <= 0 || nombrePermiso == null || nombrePermiso.isBlank()) return false;
+        String sql = "SELECT 1 FROM rol_permiso rp "
+                + "INNER JOIN permiso p ON p.permiso_id = rp.permiso_id "
+                + "WHERE rp.rol_id = ? AND p.nombre_permiso = ? LIMIT 1";
+        try (Connection con = Conexion.getConexion();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, rolId);
+            ps.setString(2, nombrePermiso);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException | RuntimeException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     public boolean asignarPermisoARol(int rolId, int permisoId) {
         String sql = "INSERT INTO rol_permiso (rol_id, permiso_id) VALUES (?, ?)";
         try (Connection con = Conexion.getConexion();

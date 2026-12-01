@@ -21,6 +21,7 @@ public final class JwtService {
     private static final Gson GSON = new Gson();
     private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder B64D = Base64.getUrlDecoder();
+    private static final Dotenv DOTENV = cargarDotenv();
 
     private JwtService() { }
 
@@ -61,10 +62,17 @@ public final class JwtService {
         catch (Exception e) { throw new IllegalStateException("No se pudo firmar el JWT.", e); }
     }
     private static byte[] secreto() {
-        String value = Dotenv.configure().ignoreIfMissing().load().get("JWT_SECRET");
+        String value = System.getenv("JWT_SECRET");
+        if (value == null || value.isBlank()) value = DOTENV.get("JWT_SECRET");
         if (value == null || value.getBytes(StandardCharsets.UTF_8).length < 32)
-            throw new IllegalStateException("Configura JWT_SECRET con al menos 32 bytes aleatorios en el entorno del backend.");
+            throw new IllegalStateException("Configura JWT_SECRET en el archivo .env o en el entorno del backend; requiere al menos 32 bytes aleatorios.");
         return value.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static Dotenv cargarDotenv() {
+        Dotenv raiz = Dotenv.configure().ignoreIfMissing().load();
+        if (raiz.get("JWT_SECRET") != null) return raiz;
+        return Dotenv.configure().directory("src/main/resources").ignoreIfMissing().load();
     }
 
     public static final class Claims {
