@@ -1,6 +1,5 @@
 package Seguridad;
 
-import Dao.SeguridadDAO;
 import com.google.gson.Gson;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -11,11 +10,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
+import java.util.logging.Logger;
 
 /** Protege /api/** con Authorization: Bearer, dejando público únicamente el login y OPTIONS. */
 public class JwtAuthFilter implements Filter {
     private static final Gson GSON = new Gson();
-    private final SeguridadDAO seguridadDAO = new SeguridadDAO();
+    private static final Logger LOGGER = Logger.getLogger(JwtAuthFilter.class.getName());
 
     @Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
@@ -35,7 +35,13 @@ public class JwtAuthFilter implements Filter {
             noAutorizado(res); return;
         }
         String permiso = PermisoEndpoint.requerido(path, req.getMethod());
-        if (permiso == null || !seguridadDAO.rolTienePermiso(claims.rolId, permiso)) {
+        if (permiso == null) {
+            LOGGER.warning(() -> "403 ruta sin regla de permiso: metodo=" + req.getMethod() + ", ruta=" + path);
+            sinPermiso(res); return;
+        }
+        if (!PoliticaRoles.tienePermiso(claims.rolId, permiso)) {
+            LOGGER.warning(() -> "403 rol sin permiso: rolId=" + claims.rolId + ", permiso=" + permiso
+                    + ", metodo=" + req.getMethod() + ", ruta=" + path);
             sinPermiso(res); return;
         }
         req.setAttribute("empleadoId", claims.empleadoId);
