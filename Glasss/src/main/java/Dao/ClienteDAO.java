@@ -43,15 +43,18 @@ public class ClienteDAO {
     }
 
     public boolean insertar(Cliente c) {
-        String sql = "INSERT INTO cliente (cliente_id,nombre, ap_paterno, ap_materno, telefono, correo, creado_en) VALUES (?,?, ?, ?, ?, ?, NOW())";
+        String sql = "INSERT INTO cliente (nombre, ap_paterno, ap_materno, telefono, correo, creado_en) VALUES (?, ?, ?, ?, ?, NOW()) RETURNING cliente_id";
         try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, c.getClienteId());
-            ps.setString(2, CifradoAES.cifrar(c.getNombre()));
-            ps.setString(3, CifradoAES.cifrar(c.getApPaterno()));
-            ps.setString(4, CifradoAES.cifrar(c.getApMaterno()));
-            ps.setString(5, CifradoAES.cifrar(c.getTelefono()));
-            ps.setString(6, CifradoAES.cifrar(c.getCorreo()));
-            return ps.executeUpdate() > 0;
+            ps.setString(1, CifradoAES.cifrar(c.getNombre()));
+            ps.setString(2, CifradoAES.cifrar(c.getApPaterno()));
+            ps.setString(3, CifradoAES.cifrar(c.getApMaterno()));
+            ps.setString(4, CifradoAES.cifrar(c.getTelefono()));
+            ps.setString(5, CifradoAES.cifrar(c.getCorreo()));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return false;
+                c.setClienteId(rs.getInt("cliente_id"));
+                return true;
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

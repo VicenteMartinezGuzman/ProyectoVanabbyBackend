@@ -40,7 +40,6 @@ public class CategoriaDAO {
     }
 
     public boolean insertar(Categoria c) {
-        // Si categoria_id es AUTO_INCREMENT en tu BD, quita categoria_id de la consulta y el primer '?'
         String sql = "INSERT INTO categoria (categoria_id, nombre_categoria) VALUES (?, ?)";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {

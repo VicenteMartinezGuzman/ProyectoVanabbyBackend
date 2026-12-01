@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.Map;
 
 public abstract class BaseServlet extends HttpServlet {
 
@@ -54,10 +55,7 @@ public abstract class BaseServlet extends HttpServlet {
     }
 
     protected void enviarMensaje(HttpServletResponse res, int status, boolean ok, String mensaje) throws IOException {
-        res.setStatus(status);
-        PrintWriter out = res.getWriter();
-        out.print("{\"ok\": " + ok + ", \"mensaje\": \"" + mensaje + "\"}");
-        out.flush();
+        enviarJson(res, status, Map.of("ok", ok, "mensaje", mensaje == null ? "" : mensaje));
     }
 
     protected Integer obtenerIdDeRuta(HttpServletRequest req) {

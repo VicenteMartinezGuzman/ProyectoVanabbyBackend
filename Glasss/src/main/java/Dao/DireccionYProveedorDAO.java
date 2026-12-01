@@ -46,7 +46,7 @@ public class DireccionYProveedorDAO {
     }
 
     public boolean insertarProveedor(Proveedor p) {
-        String sql = "INSERT INTO proveedor (nombre, contacto_nombre, contacto_ap_paterno, contacto_ap_materno, telefono, correo, notas) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO proveedor (nombre, contacto_nombre, contacto_ap_paterno, contacto_ap_materno, telefono, correo, notas) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING proveedor_id";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, CifradoAES.cifrar(p.getNombre()));
@@ -56,7 +56,56 @@ public class DireccionYProveedorDAO {
             ps.setString(5, CifradoAES.cifrar(p.getTelefono()));
             ps.setString(6, CifradoAES.cifrar(p.getCorreo()));
             ps.setString(7, p.getNotas());
-            return ps.executeUpdate() > 0;
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return false;
+                p.setProveedorId(rs.getInt("proveedor_id"));
+                return true;
+            }
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    public boolean actualizarProveedor(Proveedor p) {
+        String sql = "UPDATE proveedor SET nombre=?, contacto_nombre=?, telefono=?, correo=?, notas=? WHERE proveedor_id=?";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, CifradoAES.cifrar(p.getNombre())); ps.setString(2, CifradoAES.cifrar(p.getContactoNombre()));
+            ps.setString(3, CifradoAES.cifrar(p.getTelefono())); ps.setString(4, CifradoAES.cifrar(p.getCorreo()));
+            ps.setString(5, p.getNotas()); ps.setInt(6, p.getProveedorId());
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    public boolean eliminarProveedor(int id) {
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement("DELETE FROM proveedor WHERE proveedor_id=?")) {
+            ps.setInt(1, id); return ps.executeUpdate() == 1;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    public List<DireccionProveedor> listarDireccionesProveedor(int proveedorId) {
+        List<DireccionProveedor> lista = new ArrayList<>();
+        String sql = "SELECT * FROM direccion_proveedor WHERE proveedor_id=? ORDER BY es_principal DESC, direccion_id";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, proveedorId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    DireccionProveedor d = new DireccionProveedor();
+                    d.setDireccionId(rs.getInt("direccion_id")); d.setProveedorId(rs.getInt("proveedor_id"));
+                    d.setAlias(CifradoAES.descifrar(rs.getString("alias"))); d.setCalle(CifradoAES.descifrar(rs.getString("calle")));
+                    d.setNumero(CifradoAES.descifrar(rs.getString("numero"))); d.setColonia(CifradoAES.descifrar(rs.getString("colonia")));
+                    d.setCiudad(CifradoAES.descifrar(rs.getString("ciudad"))); d.setEstadoGeo(CifradoAES.descifrar(rs.getString("estado_geo")));
+                    d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal((Short) rs.getObject("es_principal")); lista.add(d);
+                }
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return lista;
+    }
+
+    public boolean actualizarDireccionProveedor(DireccionProveedor d) {
+        String sql = "UPDATE direccion_proveedor SET alias=?,calle=?,numero=?,colonia=?,ciudad=?,estado_geo=?,cp=? WHERE proveedor_id=? AND es_principal=1";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, CifradoAES.cifrar(d.getAlias())); ps.setString(2, CifradoAES.cifrar(d.getCalle()));
+            ps.setString(3, CifradoAES.cifrar(d.getNumero())); ps.setString(4, CifradoAES.cifrar(d.getColonia()));
+            ps.setString(5, CifradoAES.cifrar(d.getCiudad())); ps.setString(6, CifradoAES.cifrar(d.getEstadoGeo()));
+            ps.setString(7, CifradoAES.cifrar(d.getCp())); ps.setInt(8, d.getProveedorId()); return ps.executeUpdate() == 1;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
@@ -85,6 +134,21 @@ public class DireccionYProveedorDAO {
         return lista;
     }
 
+    public List<DireccionCliente> listarTodasDireccionesCliente() {
+        List<DireccionCliente> lista = new ArrayList<>();
+        String sql = "SELECT * FROM direccion_cliente ORDER BY cliente_id,es_principal DESC,direccion_id";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                DireccionCliente d = new DireccionCliente(); d.setDireccionId(rs.getInt("direccion_id")); d.setClienteId(rs.getInt("cliente_id"));
+                d.setAlias(CifradoAES.descifrar(rs.getString("alias"))); d.setCalle(CifradoAES.descifrar(rs.getString("calle")));
+                d.setNumero(CifradoAES.descifrar(rs.getString("numero"))); d.setColonia(CifradoAES.descifrar(rs.getString("colonia")));
+                d.setCiudad(CifradoAES.descifrar(rs.getString("ciudad"))); d.setEstadoGeo(CifradoAES.descifrar(rs.getString("estado_geo")));
+                d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal((Short) rs.getObject("es_principal")); lista.add(d);
+            }
+        } catch (SQLException e) { e.printStackTrace(); }
+        return lista;
+    }
+
     public boolean insertarDireccionCliente(DireccionCliente d) {
         String sql = "INSERT INTO direccion_cliente (cliente_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection con = Conexion.getConexion();
@@ -99,6 +163,23 @@ public class DireccionYProveedorDAO {
             ps.setString(8, CifradoAES.cifrar(d.getCp()));
             ps.setObject(9, d.getEsPrincipal(), Types.SMALLINT);
             return ps.executeUpdate() > 0;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    public boolean actualizarDireccionCliente(DireccionCliente d) {
+        String sql = "UPDATE direccion_cliente SET alias=?, calle=?, numero=?, colonia=?, ciudad=?, estado_geo=?, cp=?, es_principal=? WHERE direccion_id=? AND cliente_id=?";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, CifradoAES.cifrar(d.getAlias()));
+            ps.setString(2, CifradoAES.cifrar(d.getCalle()));
+            ps.setString(3, CifradoAES.cifrar(d.getNumero()));
+            ps.setString(4, CifradoAES.cifrar(d.getColonia()));
+            ps.setString(5, CifradoAES.cifrar(d.getCiudad()));
+            ps.setString(6, CifradoAES.cifrar(d.getEstadoGeo()));
+            ps.setString(7, CifradoAES.cifrar(d.getCp()));
+            ps.setObject(8, d.getEsPrincipal(), Types.SMALLINT);
+            ps.setInt(9, d.getDireccionId());
+            ps.setInt(10, d.getClienteId());
+            return ps.executeUpdate() == 1;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 

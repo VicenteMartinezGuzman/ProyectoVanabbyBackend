@@ -5,6 +5,7 @@
 package ServletGeneral;
 
 import Dao.VentaDAO;
+import Dao.PagoDAO;
 import Modelos.Venta;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,10 +20,11 @@ import java.io.IOException;
 public class VentaServlet extends BaseServlet {
 
     private final VentaDAO dao = new VentaDAO();
+    private final PagoDAO pagoDAO = new PagoDAO();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        enviarJson(res, HttpServletResponse.SC_OK, dao.listarVentas());
+        enviarJson(res, HttpServletResponse.SC_OK, pagoDAO.listarVentas());
     }
 
     @Override

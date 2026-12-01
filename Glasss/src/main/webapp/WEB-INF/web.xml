@@ -19,5 +19,14 @@
         <filter-name>CorsFilter</filter-name>
         <url-pattern>/*</url-pattern>
     </filter-mapping>
+
+    <filter>
+        <filter-name>JwtAuthFilter</filter-name>
+        <filter-class>Seguridad.JwtAuthFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>JwtAuthFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
+    </filter-mapping>
     
 </web-app>

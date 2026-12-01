@@ -6,6 +6,7 @@ package Dao;
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
 import Modelos.Empleado;
+import Seguridad.PasswordHasher;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -54,7 +55,7 @@ public class EmpleadoDAO {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1,emp.getEmpleadoId());
             ps.setString(2, CifradoAES.cifrar(emp.getNombreUsuario()));
-            ps.setString(3, CifradoAES.cifrar(emp.getClaveHash()));
+            ps.setString(3, CifradoAES.cifrar(PasswordHasher.hash(emp.getClaveHash())));
             ps.setString(4, CifradoAES.cifrar(emp.getNombre()));
             ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
             ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
@@ -98,6 +99,13 @@ public class EmpleadoDAO {
             e.printStackTrace();
         }
         return null;
+    }
+
+    public boolean actualizarClaveHash(int empleadoId, String hash) {
+        String sql = "UPDATE empleado SET clave_hash=? WHERE empleado_id=?";
+        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, CifradoAES.cifrar(hash)); ps.setInt(2, empleadoId); return ps.executeUpdate() == 1;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
    
    

@@ -1,92 +1,126 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package ServletGeneral;
 
-/**
- *
- * @author vicen
- */
 import Dao.ClienteDAO;
+import Dao.DireccionYProveedorDAO;
 import Modelos.Cliente;
+import Modelos.DireccionCliente;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
+@MultipartConfig
 @WebServlet(urlPatterns = {"/api/clientes", "/api/clientes/*"})
 public class ClienteServlet extends BaseServlet {
-
     private final ClienteDAO dao = new ClienteDAO();
+    private final DireccionYProveedorDAO direcciones = new DireccionYProveedorDAO();
 
-    @Override
-    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        enviarJson(res, HttpServletResponse.SC_OK, dao.listar());
+    @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        List<Map<String, Object>> salida = new ArrayList<>();
+        for (Cliente c : dao.listar()) {
+            List<Map<String, Object>> dirs = new ArrayList<>();
+            for (DireccionCliente d : direcciones.listarDireccionesCliente(c.getClienteId())) dirs.add(direccionJson(d));
+            Map<String, Object> fila = new LinkedHashMap<>();
+            fila.put("cliente_id", c.getClienteId()); fila.put("nombre", c.getNombre());
+            fila.put("ap_paterno", c.getApPaterno()); fila.put("ap_materno", c.getApMaterno());
+            fila.put("telefono", c.getTelefono()); fila.put("correo", c.getCorreo());
+            fila.put("creado_en", c.getCreadoEn()); fila.put("direcciones", dirs);
+            salida.add(fila);
+        }
+        enviarJson(res, 200, salida);
     }
 
-    @Override
-    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
-        Cliente nuevo = gson.fromJson(req.getReader(), Cliente.class);
-        if (nuevo == null || nuevo.getNombre() == null || nuevo.getNombre().isBlank()) {
-            enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "El nombre es obligatorio.");
+    @Override protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException, ServletException {
+        Cliente nuevo = leerCliente(req);
+        if (!clienteValido(nuevo)) { enviarMensaje(res, 400, false, "El nombre es obligatorio."); return; }
+        if (!dao.insertar(nuevo)) { enviarMensaje(res, 500, false, "Error al guardar el cliente."); return; }
+        DireccionCliente d = leerDireccion(req, nuevo.getClienteId());
+        if (d != null && !direcciones.insertarDireccionCliente(d)) {
+            enviarJson(res, 500, Map.of("ok", false, "mensaje", "Cliente guardado; no se pudo guardar su dirección.", "id", nuevo.getClienteId()));
             return;
         }
-        if (dao.insertar(nuevo)) {
-            enviarMensaje(res, HttpServletResponse.SC_CREATED, true, "Cliente registrado correctamente.");
-        } else {
-            enviarMensaje(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, false, "Error al guardar el cliente.");
-        }
+        enviarJson(res, 201, Map.of("ok", true, "mensaje", "Cliente registrado correctamente.", "id", nuevo.getClienteId()));
     }
 
-    @Override
-    protected void doPut(HttpServletRequest req, HttpServletResponse res) throws IOException {
+    @Override protected void doPut(HttpServletRequest req, HttpServletResponse res) throws IOException, ServletException {
         Integer id = obtenerIdDeRuta(req);
-        Cliente editado = gson.fromJson(req.getReader(), Cliente.class);
-        if (id != null) {
-            editado.setClienteId(id);
+        Cliente editado = leerCliente(req);
+        if (id == null || !clienteValido(editado)) { enviarMensaje(res, 400, false, "Indica el ID y el nombre del cliente."); return; }
+        editado.setClienteId(id);
+        if (!dao.actualizar(editado)) { enviarMensaje(res, 404, false, "No se pudo actualizar el cliente."); return; }
+        DireccionCliente d = leerDireccion(req, id);
+        if (d != null) {
+            boolean ok = d.getDireccionId() > 0 ? direcciones.actualizarDireccionCliente(d) : direcciones.insertarDireccionCliente(d);
+            if (!ok) { enviarMensaje(res, 500, false, "Cliente actualizado; no se pudo guardar su dirección."); return; }
         }
-        if (dao.actualizar(editado)) {
-            enviarMensaje(res, HttpServletResponse.SC_OK, true, "Cliente actualizado.");
-        } else {
-            enviarMensaje(res, HttpServletResponse.SC_NOT_FOUND, false, "No se pudo actualizar el cliente.");
-        }
+        enviarJson(res, 200, Map.of("ok", true, "mensaje", "Cliente actualizado.", "id", id));
     }
 
-    @Override
-    protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {
+    @Override protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Integer id = obtenerIdDeRuta(req);
-        if (id == null) {
-            enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "Indica el ID en la URL (ej. /api/clientes/5).");
-            return;
-        }
-        if (dao.eliminar(id)) {
-            enviarMensaje(res, HttpServletResponse.SC_OK, true, "Cliente eliminado.");
-        } else {
-            enviarMensaje(res, HttpServletResponse.SC_NOT_FOUND, false, "Cliente no encontrado.");
-        }
+        if (id == null) { enviarMensaje(res, 400, false, "Indica el ID en la URL (ej. /api/clientes/5)."); return; }
+        if (dao.eliminar(id)) enviarJson(res, 200, Map.of("ok", true, "mensaje", "Cliente eliminado.", "id", id));
+        else enviarMensaje(res, 404, false, "Cliente no encontrado o relacionado con otros registros.");
     }
-    
-    // PATCH /api/clientes/5 -> Actualiza solo teléfono y/o correo
 
-    @Override
-    protected void doPatch(HttpServletRequest req, HttpServletResponse res) throws IOException {
+    @Override protected void doPatch(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Integer id = obtenerIdDeRuta(req);
-        if (id == null) {
-            enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "Debes indicar el ID en la URL (ej. /api/clientes/5).");
-            return;
-        }
-
+        if (id == null) { enviarMensaje(res, 400, false, "Debes indicar el ID en la URL."); return; }
         Cliente parcial = gson.fromJson(req.getReader(), Cliente.class);
         if (parcial == null || (parcial.getTelefono() == null && parcial.getCorreo() == null)) {
-            enviarMensaje(res, HttpServletResponse.SC_BAD_REQUEST, false, "Envía al menos 'telefono' o 'correo' para actualizar.");
-            return;
+            enviarMensaje(res, 400, false, "Envía al menos telefono o correo para actualizar."); return;
         }
+        if (dao.actualizarParcial(id, parcial.getTelefono(), parcial.getCorreo())) enviarMensaje(res, 200, true, "Datos de contacto actualizados.");
+        else enviarMensaje(res, 404, false, "Cliente no encontrado.");
+    }
 
-        if (dao.actualizarParcial(id, parcial.getTelefono(), parcial.getCorreo())) {
-            enviarMensaje(res, HttpServletResponse.SC_OK, true, "Datos de contacto actualizados.");
-        } else {
-            enviarMensaje(res, HttpServletResponse.SC_NOT_FOUND, false, "Cliente no encontrado.");
+    private Cliente leerCliente(HttpServletRequest req) throws IOException, ServletException {
+        if (req.getContentType() == null || !req.getContentType().toLowerCase().startsWith("multipart/form-data")) {
+            return gson.fromJson(req.getReader(), Cliente.class);
         }
+        Cliente c = new Cliente();
+        c.setNombre(campo(req, "nombre")); c.setApPaterno(campo(req, "ap_paterno")); c.setApMaterno(campo(req, "ap_materno"));
+        c.setTelefono(campo(req, "telefono")); c.setCorreo(campo(req, "correo"));
+        String id = campo(req, "cliente_id");
+        if (id != null && !id.isBlank()) try { c.setClienteId(Integer.parseInt(id)); } catch (NumberFormatException ignored) { }
+        return c;
+    }
+
+    private DireccionCliente leerDireccion(HttpServletRequest req, int clienteId) throws IOException, ServletException {
+        if (req.getContentType() == null || !req.getContentType().toLowerCase().startsWith("multipart/form-data")) return null;
+        String calle = campo(req, "calle");
+        if (calle == null || calle.isBlank()) return null;
+        DireccionCliente d = new DireccionCliente(); d.setClienteId(clienteId);
+        d.setAlias(campo(req, "alias")); d.setCalle(calle); d.setNumero(campo(req, "numero"));
+        d.setColonia(campo(req, "colonia")); d.setCiudad(campo(req, "ciudad"));
+        d.setEstadoGeo(campo(req, "estado_geo")); d.setCp(campo(req, "cp"));
+        String direccionId = campo(req, "direccion_id");
+        if (direccionId != null && !direccionId.isBlank()) try { d.setDireccionId(Integer.parseInt(direccionId)); } catch (NumberFormatException ignored) { }
+        String principal = campo(req, "es_principal");
+        try { d.setEsPrincipal(principal == null || principal.isBlank() ? (short) 1 : Short.parseShort(principal)); }
+        catch (NumberFormatException e) { d.setEsPrincipal((short) 1); }
+        return d;
+    }
+
+    private String campo(HttpServletRequest req, String nombre) throws IOException, ServletException {
+        Part part = req.getPart(nombre);
+        return part == null ? null : new String(part.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private boolean clienteValido(Cliente c) { return c != null && c.getNombre() != null && !c.getNombre().isBlank(); }
+
+    private Map<String, Object> direccionJson(DireccionCliente d) {
+        Map<String, Object> fila = new LinkedHashMap<>();
+        fila.put("direccion_id", d.getDireccionId()); fila.put("alias", d.getAlias()); fila.put("calle", d.getCalle());
+        fila.put("numero", d.getNumero()); fila.put("colonia", d.getColonia()); fila.put("ciudad", d.getCiudad());
+        fila.put("estado_geo", d.getEstadoGeo()); fila.put("cp", d.getCp()); fila.put("es_principal", d.getEsPrincipal());
+        return fila;
     }
 }

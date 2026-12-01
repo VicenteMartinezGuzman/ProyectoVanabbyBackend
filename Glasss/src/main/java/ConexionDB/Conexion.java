@@ -83,9 +83,7 @@ public class Conexion {
         return dataSource.getConnection();
     }
 
-    public static Connection getConnection() throws SQLException {
-        return dataSource.getConnection();
-    }
+    
 
     public static void cerrarPool() {
         if (dataSource != null && !dataSource.isClosed()) {
