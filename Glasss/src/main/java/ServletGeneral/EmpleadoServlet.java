@@ -1,7 +1,9 @@
 package ServletGeneral;
 
 import Dao.EmpleadoDAO;
+import Dao.SeguridadDAO;
 import Modelos.Empleado;
+import Modelos.Permiso;
 import Seguridad.JwtService;
 import Seguridad.PasswordHasher;
 import jakarta.servlet.annotation.WebServlet;
@@ -62,8 +64,14 @@ public class EmpleadoServlet extends BaseServlet {
 
         String token = JwtService.crear(empleado);
         Map<String, Object> usuario = new LinkedHashMap<>();
+        List<String> permisos = new SeguridadDAO().listarPermisosPorRol(empleado.getRolId())
+                .stream()
+                .map(Permiso::getNombrePermiso)
+                .filter(nombre -> nombre != null && !nombre.isBlank())
+                .toList();
         usuario.put("id", empleado.getEmpleadoId()); usuario.put("nombre", empleado.getNombreUsuario());
-        usuario.put("id_rol", empleado.getRolId()); usuario.put("permisos", List.of());
+        usuario.put("id_rol", empleado.getRolId()); usuario.put("rolId", empleado.getRolId());
+        usuario.put("permisos", permisos);
         Map<String, Object> respuesta = new LinkedHashMap<>(); respuesta.put("token", token); respuesta.put("usuario", usuario);
         enviarJson(res, HttpServletResponse.SC_OK, respuesta);
     }
