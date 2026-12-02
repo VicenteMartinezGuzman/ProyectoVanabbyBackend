@@ -5,6 +5,7 @@
 package Dao;
 
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Categoria;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -41,11 +42,17 @@ public class CategoriaDAO {
 
     public boolean insertar(Categoria c) {
         String sql = "INSERT INTO categoria (categoria_id, nombre_categoria) VALUES (?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, c.getCategoriaId());
-            ps.setString(2, c.getNombreCategoria());
-            return ps.executeUpdate() > 0;
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = c.getCategoriaId() > 0 ? c.getCategoriaId() : IdManual.siguiente(con, "categoria", "categoria_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id);
+                ps.setString(2, c.getNombreCategoria());
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó la categoría.");
+            }
+            con.commit();
+            c.setCategoriaId(id);
+            return true;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

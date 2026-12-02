@@ -5,6 +5,7 @@
 package Dao;
 
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import ConexionDB.CifradoAES;
 import Modelos.Agenda;
 import Modelos.Anticipo;
@@ -32,22 +33,19 @@ import java.sql.Date;
 public class OperacionesDAO {
 
     public Integer registrarCompra(Compra c) {
-        String sqlCompra = "INSERT INTO compra (proveedor_id, creado_en, fecha_esperada, estado_compra_id) VALUES (?, NOW(), ?, ?) RETURNING compra_id";
-        String sqlDet = "INSERT INTO detalle_compra (compra_id, ingrediente_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?)";
+        String sqlCompra = "INSERT INTO compra (compra_id,proveedor_id, creado_en, fecha_esperada, estado_compra_id) VALUES (?, ?, NOW(), ?, ?)";
+        String sqlDet = "INSERT INTO detalle_compra (detalle_compra_id,compra_id, ingrediente_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
 
         Connection con = null;
         try {
             con = Conexion.getConexion();
             con.setAutoCommit(false);
 
-            int compraId = 0;
+            int compraId = IdManual.siguiente(con, "compra", "compra_id");
             try (PreparedStatement ps = con.prepareStatement(sqlCompra)) {
-                ps.setObject(1, c.getProveedorId(), Types.INTEGER);
-                ps.setDate(2, c.getFechaEsperada());
-                ps.setObject(3, c.getEstadoCompraId(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) compraId = rs.getInt(1);
-                }
+                ps.setInt(1, compraId); ps.setObject(2, c.getProveedorId(), Types.INTEGER);
+                ps.setDate(3, c.getFechaEsperada()); ps.setObject(4, c.getEstadoCompraId(), Types.INTEGER);
+                if (ps.executeUpdate() != 1) throw new SQLException("Purchase insert failed.");
             }
 
             if (compraId <= 0 || c.getDetalles() == null || c.getDetalles().isEmpty()) throw new SQLException("La compra requiere detalles.");
@@ -55,11 +53,12 @@ public class OperacionesDAO {
                 try (PreparedStatement psDet = con.prepareStatement(sqlDet)) {
                     for (DetalleCompra dc : c.getDetalles()) {
                         BigDecimal subtotal = dc.getSubtotal() != null ? dc.getSubtotal() : dc.getCantidad().multiply(dc.getPrecioUnitario());
-                        psDet.setInt(1, compraId);
-                        psDet.setObject(2, dc.getIngredienteId(), Types.INTEGER);
-                        psDet.setBigDecimal(3, dc.getCantidad());
-                        psDet.setBigDecimal(4, dc.getPrecioUnitario());
-                        psDet.setBigDecimal(5, subtotal);
+                        psDet.setInt(1, IdManual.siguiente(con, "detalle_compra", "detalle_compra_id"));
+                        psDet.setInt(2, compraId);
+                        psDet.setObject(3, dc.getIngredienteId(), Types.INTEGER);
+                        psDet.setBigDecimal(4, dc.getCantidad());
+                        psDet.setBigDecimal(5, dc.getPrecioUnitario());
+                        psDet.setBigDecimal(6, subtotal);
                         psDet.addBatch();
                     }
                     psDet.executeBatch();
@@ -125,7 +124,7 @@ public class OperacionesDAO {
 
     public boolean recibirCompra(int id, List<Map<String, Object>> lotes) {
         String sqlDetalle = "SELECT dc.ingrediente_id,dc.cantidad,i.unidad_medida_id FROM detalle_compra dc JOIN ingrediente i ON i.ingrediente_id=dc.ingrediente_id WHERE dc.compra_id=?";
-        String sqlLote = "INSERT INTO lote_inventario (ingrediente_id,numero_lote,cantidad,unidad_medida_id,fecha_caducidad,creado_en) VALUES (?,?,?,?,?,NOW())";
+        String sqlLote = "INSERT INTO lote_inventario (lote_id,ingrediente_id,numero_lote,cantidad,unidad_medida_id,fecha_caducidad,creado_en) VALUES (?,?,?,?,?,?,NOW())";
         Connection con = null;
         try {
             con = Conexion.getConexion(); con.setAutoCommit(false);
@@ -137,10 +136,10 @@ public class OperacionesDAO {
                         Map<String, Object> lote = lotes.stream().filter(l -> numero(l.get("ingredienteId")) == ingredienteId).findFirst().orElse(null);
                         if (lote == null) throw new SQLException("Falta lote de recepción para ingrediente " + ingredienteId);
                         try (PreparedStatement ps = con.prepareStatement(sqlLote)) {
-                            ps.setInt(1, ingredienteId); ps.setString(2, String.valueOf(lote.get("numeroLote")));
-                            ps.setBigDecimal(3, rs.getBigDecimal("cantidad")); ps.setInt(4, rs.getInt("unidad_medida_id"));
+                            ps.setInt(1, IdManual.siguiente(con, "lote_inventario", "lote_id")); ps.setInt(2, ingredienteId); ps.setString(3, String.valueOf(lote.get("numeroLote")));
+                            ps.setBigDecimal(4, rs.getBigDecimal("cantidad")); ps.setInt(5, rs.getInt("unidad_medida_id"));
                             Object fecha = lote.get("fechaCaducidad");
-                            ps.setDate(5, fecha == null || String.valueOf(fecha).isBlank() ? null : Date.valueOf(String.valueOf(fecha)));
+                            ps.setDate(6, fecha == null || String.valueOf(fecha).isBlank() ? null : Date.valueOf(String.valueOf(fecha)));
                             ps.executeUpdate();
                         }
                     }
@@ -162,69 +161,70 @@ public class OperacionesDAO {
     }
 
     public boolean insertarPedido(Pedido p) {
-        String sql = "INSERT INTO pedido (cliente_id, empleado_id, estado_pedido_id, prioridad_id, fecha_pedido, fecha_entrega_programada) VALUES (?, ?, ?, ?, NOW(), ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, p.getClienteId());
-            ps.setInt(2, p.getEmpleadoId());
-            ps.setInt(3, p.getEstadoPedidoId());
-            ps.setInt(4, p.getPrioridadId());
-            ps.setTimestamp(5, p.getFechaEntregaProgramada());
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO pedido (pedido_id,cliente_id, empleado_id, estado_pedido_id, prioridad_id, fecha_pedido, fecha_entrega_programada) VALUES (?, ?, ?, ?, ?, NOW(), ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "pedido", "pedido_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, p.getClienteId()); ps.setInt(3, p.getEmpleadoId());
+                ps.setInt(4, p.getEstadoPedidoId()); ps.setInt(5, p.getPrioridadId()); ps.setTimestamp(6, p.getFechaEntregaProgramada());
+                if (ps.executeUpdate() != 1) throw new SQLException("Order insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean insertarEnvio(Envio env) {
-        String sql = "INSERT INTO envio (pedido_id, direccion_id, empleado_id, costo_envio, fecha_salida, notas) VALUES (?, ?, ?, ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, env.getPedidoId());
-            ps.setInt(2, env.getDireccionId());
-            ps.setObject(3, env.getEmpleadoId(), Types.INTEGER);
-            ps.setBigDecimal(4, env.getCostoEnvio());
-            ps.setTimestamp(5, env.getFechaSalida());
-            ps.setString(6, env.getNotas());
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO envio (envio_id,pedido_id, direccion_id, empleado_id, costo_envio, fecha_salida, notas) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "envio", "envio_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, env.getPedidoId()); ps.setInt(3, env.getDireccionId());
+                ps.setObject(4, env.getEmpleadoId(), Types.INTEGER); ps.setBigDecimal(5, env.getCostoEnvio());
+                ps.setTimestamp(6, env.getFechaSalida()); ps.setString(7, env.getNotas());
+                if (ps.executeUpdate() != 1) throw new SQLException("Shipment insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean registrarPagoVenta(PagoVenta pv) {
-        String sql = "INSERT INTO pago_venta (venta_id, metodo_pago_id, monto, pagado_en, registrado_por) VALUES (?, ?, ?, NOW(), ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setObject(1, pv.getVentaId(), Types.INTEGER);
-            ps.setObject(2, pv.getMetodoPagoId(), Types.INTEGER);
-            ps.setBigDecimal(3, pv.getMonto());
-            ps.setObject(4, pv.getRegistradoPor(), Types.INTEGER);
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO pago_venta (pago_venta_id,venta_id, metodo_pago_id, monto, pagado_en, registrado_por) VALUES (?, ?, ?, ?, NOW(), ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "pago_venta", "pago_venta_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setObject(2, pv.getVentaId(), Types.INTEGER);
+                ps.setObject(3, pv.getMetodoPagoId(), Types.INTEGER); ps.setBigDecimal(4, pv.getMonto());
+                ps.setObject(5, pv.getRegistradoPor(), Types.INTEGER);
+                if (ps.executeUpdate() != 1) throw new SQLException("Payment insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean registrarAnticipo(Anticipo a) {
-        String sql = "INSERT INTO anticipo (venta_id, cliente_id, monto_anticipo, monto_restante, fecha_registro, fecha_limite, estado_anticipo_id, metodo_pago_id) VALUES (?, ?, ?, ?, NOW(), ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setObject(1, a.getVentaId(), Types.INTEGER);
-            ps.setObject(2, a.getClienteId(), Types.INTEGER);
-            ps.setBigDecimal(3, a.getMontoAnticipo());
-            ps.setBigDecimal(4, a.getMontoRestante());
-            ps.setTimestamp(5, a.getFechaLimite());
-            ps.setObject(6, a.getEstadoAnticipoId(), Types.INTEGER);
-            ps.setObject(7, a.getMetodoPagoId(), Types.INTEGER);
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO anticipo (anticipo_id,venta_id, cliente_id, monto_anticipo, monto_restante, fecha_registro, fecha_limite, estado_anticipo_id, metodo_pago_id) VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "anticipo", "anticipo_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setObject(2, a.getVentaId(), Types.INTEGER); ps.setObject(3, a.getClienteId(), Types.INTEGER);
+                ps.setBigDecimal(4, a.getMontoAnticipo()); ps.setBigDecimal(5, a.getMontoRestante()); ps.setTimestamp(6, a.getFechaLimite());
+                ps.setObject(7, a.getEstadoAnticipoId(), Types.INTEGER); ps.setObject(8, a.getMetodoPagoId(), Types.INTEGER);
+                if (ps.executeUpdate() != 1) throw new SQLException("Advance payment insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean agendarEvento(Agenda ag) {
-        String sql = "INSERT INTO agenda (venta_id, fecha_programada, responsable_empleado_id, estado_agenda_id, notas) VALUES (?, ?, ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setObject(1, ag.getVentaId(), Types.INTEGER);
-            ps.setTimestamp(2, ag.getFechaProgramada());
-            ps.setObject(3, ag.getResponsableEmpleadoId(), Types.INTEGER);
-            ps.setObject(4, ag.getEstadoAgendaId(), Types.INTEGER);
-            ps.setString(5, ag.getNotas());
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO agenda (agenda_id,venta_id, fecha_programada, responsable_empleado_id, estado_agenda_id, notas) VALUES (?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "agenda", "agenda_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setObject(2, ag.getVentaId(), Types.INTEGER); ps.setTimestamp(3, ag.getFechaProgramada());
+                ps.setObject(4, ag.getResponsableEmpleadoId(), Types.INTEGER); ps.setObject(5, ag.getEstadoAgendaId(), Types.INTEGER); ps.setString(6, ag.getNotas());
+                if (ps.executeUpdate() != 1) throw new SQLException("Agenda insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 

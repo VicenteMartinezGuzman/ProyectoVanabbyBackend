@@ -5,6 +5,7 @@
 package Dao;
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Empleado;
 import Seguridad.PasswordHasher;
 
@@ -51,21 +52,21 @@ public class EmpleadoDAO {
 
     public static boolean insertar(Empleado emp) {
         String sql = "INSERT INTO empleado (empleado_id, nombre_usuario, clave_hash, nombre, ap_paterno, ap_materno, rol_id, bloqueado, intentos_fallidos, creado_en) VALUES (?,?,?,?,?,?,?,0,0,NOW())";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1,emp.getEmpleadoId());
-            ps.setString(2, CifradoAES.cifrar(emp.getNombreUsuario()));
-            ps.setString(3, CifradoAES.cifrar(PasswordHasher.hash(emp.getClaveHash())));
-            ps.setString(4, CifradoAES.cifrar(emp.getNombre()));
-            ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
-            ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
-            ps.setInt(7, emp.getRolId());
-           
-
-            return ps.executeUpdate()> 0;
-            
-            
-            } catch (SQLException e) { e.printStackTrace(); return false; }
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = emp.getEmpleadoId() > 0 ? emp.getEmpleadoId() : IdManual.siguiente(con, "empleado", "empleado_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id);
+                ps.setString(2, CifradoAES.cifrar(emp.getNombreUsuario()));
+                ps.setString(3, CifradoAES.cifrar(PasswordHasher.hash(emp.getClaveHash())));
+                ps.setString(4, CifradoAES.cifrar(emp.getNombre()));
+                ps.setString(5, CifradoAES.cifrar(emp.getApPaterno()));
+                ps.setString(6, CifradoAES.cifrar(emp.getApMaterno()));
+                ps.setInt(7, emp.getRolId());
+                if (ps.executeUpdate() != 1) throw new SQLException("Employee insert failed.");
+            }
+            con.commit(); emp.setEmpleadoId(id); return true;
+        } catch (SQLException e) { e.printStackTrace(); return false; }
     }
     
     

@@ -5,6 +5,7 @@
 package Dao;
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Cliente;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -43,18 +44,22 @@ public class ClienteDAO {
     }
 
     public boolean insertar(Cliente c) {
-        String sql = "INSERT INTO cliente (nombre, ap_paterno, ap_materno, telefono, correo, creado_en) VALUES (?, ?, ?, ?, ?, NOW()) RETURNING cliente_id";
-        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, CifradoAES.cifrar(c.getNombre()));
-            ps.setString(2, CifradoAES.cifrar(c.getApPaterno()));
-            ps.setString(3, CifradoAES.cifrar(c.getApMaterno()));
-            ps.setString(4, CifradoAES.cifrar(c.getTelefono()));
-            ps.setString(5, CifradoAES.cifrar(c.getCorreo()));
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return false;
-                c.setClienteId(rs.getInt("cliente_id"));
-                return true;
+        String sql = "INSERT INTO cliente (cliente_id, nombre, ap_paterno, ap_materno, telefono, correo, creado_en) VALUES (?, ?, ?, ?, ?, ?, NOW())";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "cliente", "cliente_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id);
+                ps.setString(2, CifradoAES.cifrar(c.getNombre()));
+                ps.setString(3, CifradoAES.cifrar(c.getApPaterno()));
+                ps.setString(4, CifradoAES.cifrar(c.getApMaterno()));
+                ps.setString(5, CifradoAES.cifrar(c.getTelefono()));
+                ps.setString(6, CifradoAES.cifrar(c.getCorreo()));
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó el cliente.");
             }
+            con.commit();
+            c.setClienteId(id);
+            return true;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

@@ -5,6 +5,7 @@
 package Dao;
 
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Bloqueo;
 import Modelos.Permiso;
 import Modelos.Rol;
@@ -87,14 +88,15 @@ public class SeguridadDAO {
     }
 
     public boolean registrarBloqueo(Bloqueo b) {
-        String sql = "INSERT INTO bloqueo (empleado_id, cliente_id, fecha_bloqueo, intentos_acumulados, motivo) VALUES (?, ?, NOW(), ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setObject(1, b.getEmpleadoId(), Types.INTEGER);
-            ps.setObject(2, b.getClienteId(), Types.INTEGER);
-            ps.setInt(3, b.getIntentosAcumulados());
-            ps.setString(4, b.getMotivo());
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO bloqueo (bloqueo_id,empleado_id, cliente_id, fecha_bloqueo, intentos_acumulados, motivo) VALUES (?, ?, ?, NOW(), ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false); int id = IdManual.siguiente(con, "bloqueo", "bloqueo_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setObject(2, b.getEmpleadoId(), Types.INTEGER);
+                ps.setObject(3, b.getClienteId(), Types.INTEGER); ps.setInt(4, b.getIntentosAcumulados()); ps.setString(5, b.getMotivo());
+                if (ps.executeUpdate() != 1) throw new SQLException("Lock record insert failed.");
+            }
+            con.commit(); b.setBloqueoId(id); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 }

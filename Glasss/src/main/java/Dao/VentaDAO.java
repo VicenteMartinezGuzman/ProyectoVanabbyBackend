@@ -5,6 +5,7 @@
 package Dao;
 
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.DetalleVenta;
 import Modelos.Venta;
 import java.sql.Connection;
@@ -22,37 +23,36 @@ import java.util.List;
 public class VentaDAO {
 
     public boolean registrarVentaCompleta(Venta venta) {
-        String sqlVenta = "INSERT INTO venta (empleado_id, cliente_id, metodo_pago_id, estado_venta_id, pedido_id, fecha_venta, fecha_entrega_programada, total) VALUES (?, ?, ?, ?, ?, NOW(), ?, ?) RETURNING venta_id";
-        String sqlDetalle = "INSERT INTO detalle_venta (venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?)";
+        String sqlVenta = "INSERT INTO venta (venta_id,empleado_id, cliente_id, metodo_pago_id, estado_venta_id, pedido_id, fecha_venta, fecha_entrega_programada, total) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?)";
+        String sqlDetalle = "INSERT INTO detalle_venta (detalle_venta_id,venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?, ?, ?, ?, ?, ?)";
 
         Connection con = null;
         try {
             con = Conexion.getConexion();
             con.setAutoCommit(false);
 
-            int ventaIdGenerado = 0;
+            int ventaIdGenerado = IdManual.siguiente(con, "venta", "venta_id");
             try (PreparedStatement psVenta = con.prepareStatement(sqlVenta)) {
-                psVenta.setObject(1, venta.getEmpleadoId(), Types.INTEGER);
-                psVenta.setObject(2, venta.getClienteId(), Types.INTEGER);
-                psVenta.setObject(3, venta.getMetodoPagoId(), Types.INTEGER);
-                psVenta.setObject(4, venta.getEstadoVentaId(), Types.INTEGER);
-                psVenta.setObject(5, venta.getPedidoId(), Types.INTEGER);
-                psVenta.setTimestamp(6, venta.getFechaEntregaProgramada());
-                psVenta.setBigDecimal(7, venta.getTotal());
-
-                try (ResultSet rs = psVenta.executeQuery()) {
-                    if (rs.next()) ventaIdGenerado = rs.getInt(1);
-                }
+                psVenta.setInt(1, ventaIdGenerado);
+                psVenta.setObject(2, venta.getEmpleadoId(), Types.INTEGER);
+                psVenta.setObject(3, venta.getClienteId(), Types.INTEGER);
+                psVenta.setObject(4, venta.getMetodoPagoId(), Types.INTEGER);
+                psVenta.setObject(5, venta.getEstadoVentaId(), Types.INTEGER);
+                psVenta.setObject(6, venta.getPedidoId(), Types.INTEGER);
+                psVenta.setTimestamp(7, venta.getFechaEntregaProgramada());
+                psVenta.setBigDecimal(8, venta.getTotal());
+                if (psVenta.executeUpdate() != 1) throw new SQLException("Sale insert failed.");
             }
 
             if (venta.getDetalles() != null && ventaIdGenerado > 0) {
                 try (PreparedStatement psDet = con.prepareStatement(sqlDetalle)) {
                     for (DetalleVenta det : venta.getDetalles()) {
-                        psDet.setInt(1, ventaIdGenerado);
-                        psDet.setObject(2, det.getProductoId(), Types.INTEGER);
-                        psDet.setInt(3, det.getCantidad());
-                        psDet.setBigDecimal(4, det.getPrecioUnitario());
-                        psDet.setBigDecimal(5, det.getSubtotal());
+                        psDet.setInt(1, IdManual.siguiente(con, "detalle_venta", "detalle_venta_id"));
+                        psDet.setInt(2, ventaIdGenerado);
+                        psDet.setObject(3, det.getProductoId(), Types.INTEGER);
+                        psDet.setInt(4, det.getCantidad());
+                        psDet.setBigDecimal(5, det.getPrecioUnitario());
+                        psDet.setBigDecimal(6, det.getSubtotal());
                         psDet.addBatch();
                     }
                     psDet.executeBatch();

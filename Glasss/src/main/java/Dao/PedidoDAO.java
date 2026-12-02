@@ -2,6 +2,7 @@ package Dao;
 
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.math.BigDecimal;
@@ -67,9 +68,9 @@ public class PedidoDAO {
             try (PreparedStatement ps = con.prepareStatement("SELECT MIN(empleado_id) FROM empleado"); ResultSet rs = ps.executeQuery()) { rs.next(); empleadoId = rs.getInt(1); if (rs.wasNull()) throw new SQLException("No hay empleado para asignar al pedido."); }
             int estadoPedido = catalogoId(con, "estado_pedido", "estado_pedido_id", "nombre_estado", "Pendiente");
             int estadoVenta = catalogoId(con, "estado_venta", "estado_venta_id", "nombre_estado", "Pendiente");
-            int pedidoId;
-            try (PreparedStatement ps = con.prepareStatement("INSERT INTO pedido (cliente_id,empleado_id,estado_pedido_id,prioridad_id,fecha_pedido,fecha_entrega_programada) VALUES (?,?,?,?,NOW(),?) RETURNING pedido_id")) {
-                ps.setInt(1, clienteId); ps.setInt(2, empleadoId); ps.setInt(3, estadoPedido); ps.setInt(4, prioridadId); ps.setTimestamp(5, entrega);
+            int pedidoId = IdManual.siguiente(con, "pedido", "pedido_id");
+            try (PreparedStatement ps = con.prepareStatement("INSERT INTO pedido (pedido_id,cliente_id,empleado_id,estado_pedido_id,prioridad_id,fecha_pedido,fecha_entrega_programada) VALUES (?,?,?,?,?,?,NOW()) RETURNING pedido_id")) {
+                ps.setInt(1, pedidoId); ps.setInt(2, clienteId); ps.setInt(3, empleadoId); ps.setInt(4, estadoPedido); ps.setInt(5, prioridadId); ps.setTimestamp(6, entrega);
                 try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("No se generó pedido."); pedidoId = rs.getInt(1); }
             }
             BigDecimal total = BigDecimal.ZERO;
@@ -80,19 +81,19 @@ public class PedidoDAO {
                     ps.setInt(1, productoId); try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("Producto no encontrado."); total = total.add(rs.getBigDecimal(1).multiply(BigDecimal.valueOf(cantidad))); }
                 }
             }
-            int ventaId;
-            try (PreparedStatement ps = con.prepareStatement("INSERT INTO venta (empleado_id,cliente_id,metodo_pago_id,estado_venta_id,pedido_id,fecha_venta,fecha_entrega_programada,total) VALUES (?,?,NULL,?,?,NOW(),?,?) RETURNING venta_id")) {
-                ps.setInt(1, empleadoId); ps.setInt(2, clienteId); ps.setInt(3, estadoVenta); ps.setInt(4, pedidoId); ps.setTimestamp(5, entrega); ps.setBigDecimal(6, total);
+            int ventaId = IdManual.siguiente(con, "venta", "venta_id");
+            try (PreparedStatement ps = con.prepareStatement("INSERT INTO venta (venta_id,empleado_id,cliente_id,metodo_pago_id,estado_venta_id,pedido_id,fecha_venta,fecha_entrega_programada,total) VALUES (?,?,?,NULL,?,?,NOW(),?,?) RETURNING venta_id")) {
+                ps.setInt(1, ventaId); ps.setInt(2, empleadoId); ps.setInt(3, clienteId); ps.setInt(4, estadoVenta); ps.setInt(5, pedidoId); ps.setTimestamp(6, entrega); ps.setBigDecimal(7, total);
                 try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("No se generó la venta."); ventaId = rs.getInt(1); }
             }
-            try (PreparedStatement ps = con.prepareStatement("INSERT INTO detalle_venta (venta_id,producto_id,cantidad,precio_unitario,subtotal) SELECT ?,producto_id,?,precio,precio*? FROM producto WHERE producto_id=?")) {
-                for (var d : detalles) { JsonObject item = d.getAsJsonObject(); int productoId = intValue(item, "productoId"), cantidad = intValue(item, "cantidad"); ps.setInt(1, ventaId); ps.setInt(2, cantidad); ps.setInt(3, cantidad); ps.setInt(4, productoId); ps.addBatch(); }
+            try (PreparedStatement ps = con.prepareStatement("INSERT INTO detalle_venta (detalle_venta_id,venta_id,producto_id,cantidad,precio_unitario,subtotal) SELECT ?,?,producto_id,?,precio,precio*? FROM producto WHERE producto_id=?")) {
+                for (var d : detalles) { JsonObject item = d.getAsJsonObject(); int productoId = intValue(item, "productoId"), cantidad = intValue(item, "cantidad"); ps.setInt(1, IdManual.siguiente(con, "detalle_venta", "detalle_venta_id")); ps.setInt(2, ventaId); ps.setInt(3, cantidad); ps.setInt(4, cantidad); ps.setInt(5, productoId); ps.addBatch(); }
                 ps.executeBatch();
             }
             if (body.has("envio") && body.get("envio").isJsonObject()) {
                 JsonObject ev = body.getAsJsonObject("envio");
-                try (PreparedStatement ps = con.prepareStatement("INSERT INTO envio (pedido_id,direccion_id,empleado_id,costo_envio,fecha_salida,notas) VALUES (?,?,?,?,NULL,NULL)")) {
-                    ps.setInt(1, pedidoId); ps.setInt(2, intValue(ev, "direccionId")); ps.setInt(3, empleadoId); ps.setBigDecimal(4, ev.has("costoEnvio") ? ev.get("costoEnvio").getAsBigDecimal() : BigDecimal.ZERO); ps.executeUpdate();
+                try (PreparedStatement ps = con.prepareStatement("INSERT INTO envio (envio_id,pedido_id,direccion_id,empleado_id,costo_envio,fecha_salida,notas) VALUES (?,?,?,?,?,NULL,NULL)")) {
+                    ps.setInt(1, IdManual.siguiente(con, "envio", "envio_id")); ps.setInt(2, pedidoId); ps.setInt(3, intValue(ev, "direccionId")); ps.setInt(4, empleadoId); ps.setBigDecimal(5, ev.has("costoEnvio") ? ev.get("costoEnvio").getAsBigDecimal() : BigDecimal.ZERO); ps.executeUpdate();
                 }
             }
             con.commit(); return pedidoId;
@@ -118,12 +119,12 @@ public class PedidoDAO {
             }
             try(PreparedStatement ps=con.prepareStatement("UPDATE venta SET cliente_id=?,fecha_entrega_programada=?,total=? WHERE venta_id=?")){ps.setInt(1,clienteId);ps.setTimestamp(2,entrega);ps.setBigDecimal(3,total);ps.setInt(4,ventaId);ps.executeUpdate();}
             try(PreparedStatement ps=con.prepareStatement("DELETE FROM detalle_venta WHERE venta_id=?")){ps.setInt(1,ventaId);ps.executeUpdate();}
-            try(PreparedStatement ps=con.prepareStatement("INSERT INTO detalle_venta (venta_id,producto_id,cantidad,precio_unitario,subtotal) SELECT ?,producto_id,?,precio,precio*? FROM producto WHERE producto_id=?")){
-                for(var item:detalles){JsonObject d=item.getAsJsonObject();int productId=intValue(d,"productoId"),cantidad=intValue(d,"cantidad");ps.setInt(1,ventaId);ps.setInt(2,cantidad);ps.setInt(3,cantidad);ps.setInt(4,productId);ps.addBatch();}ps.executeBatch();
+            try(PreparedStatement ps=con.prepareStatement("INSERT INTO detalle_venta (detalle_venta_id,venta_id,producto_id,cantidad,precio_unitario,subtotal) SELECT ?,?,producto_id,?,precio,precio*? FROM producto WHERE producto_id=?")){
+                for(var item:detalles){JsonObject d=item.getAsJsonObject();int productId=intValue(d,"productoId"),cantidad=intValue(d,"cantidad");ps.setInt(1,IdManual.siguiente(con,"detalle_venta","detalle_venta_id"));ps.setInt(2,ventaId);ps.setInt(3,cantidad);ps.setInt(4,cantidad);ps.setInt(5,productId);ps.addBatch();}ps.executeBatch();
             }
             if(body.has("envio")&&!body.get("envio").isJsonNull()&&body.get("envio").isJsonObject()){
                 JsonObject e=body.getAsJsonObject("envio");
-                try(PreparedStatement ps=con.prepareStatement("UPDATE envio SET direccion_id=?,costo_envio=? WHERE pedido_id=?")){ps.setInt(1,intValue(e,"direccionId"));ps.setBigDecimal(2,e.has("costoEnvio")?e.get("costoEnvio").getAsBigDecimal():BigDecimal.ZERO);ps.setInt(3,pedidoId);if(ps.executeUpdate()==0){try(PreparedStatement add=con.prepareStatement("INSERT INTO envio (pedido_id,direccion_id,empleado_id,costo_envio) VALUES (?,?,NULL,?)")){add.setInt(1,pedidoId);add.setInt(2,intValue(e,"direccionId"));add.setBigDecimal(3,e.has("costoEnvio")?e.get("costoEnvio").getAsBigDecimal():BigDecimal.ZERO);add.executeUpdate();}}}
+                try(PreparedStatement ps=con.prepareStatement("UPDATE envio SET direccion_id=?,costo_envio=? WHERE pedido_id=?")){ps.setInt(1,intValue(e,"direccionId"));ps.setBigDecimal(2,e.has("costoEnvio")?e.get("costoEnvio").getAsBigDecimal():BigDecimal.ZERO);ps.setInt(3,pedidoId);if(ps.executeUpdate()==0){try(PreparedStatement add=con.prepareStatement("INSERT INTO envio (envio_id,pedido_id,direccion_id,empleado_id,costo_envio) VALUES (?,?,?,NULL,?)")){add.setInt(1,IdManual.siguiente(con,"envio","envio_id"));add.setInt(2,pedidoId);add.setInt(3,intValue(e,"direccionId"));add.setBigDecimal(4,e.has("costoEnvio")?e.get("costoEnvio").getAsBigDecimal():BigDecimal.ZERO);add.executeUpdate();}}}
             }else{try(PreparedStatement ps=con.prepareStatement("DELETE FROM envio WHERE pedido_id=?")){ps.setInt(1,pedidoId);ps.executeUpdate();}}
             con.commit();return true;
         }catch(SQLException e){if(con!=null)try{con.rollback();}catch(SQLException ignored){}e.printStackTrace();return false;}

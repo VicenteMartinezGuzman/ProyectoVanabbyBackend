@@ -5,6 +5,7 @@
 package Dao;
 
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Ingrediente;
 import Modelos.InventarioProducto;
 import Modelos.LoteInventario;
@@ -54,13 +55,14 @@ public class InventarioYRecetaDAO {
     }
 
     public Ingrediente insertarIngrediente(Ingrediente i) {
-        String sql = "INSERT INTO ingrediente (nombre, unidad_medida_id, costo_por_unidad, categoria, stock_minimo) VALUES (?, ?, ?, ?, ?) RETURNING ingrediente_id";
+        String sql = "INSERT INTO ingrediente (ingrediente_id,nombre, unidad_medida_id, costo_por_unidad, categoria, stock_minimo) VALUES (?, ?, ?, ?, ?, ?) RETURNING ingrediente_id";
         Connection con = null;
         try {
             con = Conexion.getConexion(); con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "ingrediente", "ingrediente_id");
             try (PreparedStatement ps = con.prepareStatement(sql)) {
-                ps.setString(1, i.getNombre()); ps.setInt(2, i.getUnidadMedidaId()); ps.setBigDecimal(3, i.getCostoPorUnidad());
-                ps.setString(4, i.getCategoria()); ps.setBigDecimal(5, i.getStockMinimo() == null ? java.math.BigDecimal.ZERO : i.getStockMinimo());
+                ps.setInt(1, id); ps.setString(2, i.getNombre()); ps.setInt(3, i.getUnidadMedidaId()); ps.setBigDecimal(4, i.getCostoPorUnidad());
+                ps.setString(5, i.getCategoria()); ps.setBigDecimal(6, i.getStockMinimo() == null ? java.math.BigDecimal.ZERO : i.getStockMinimo());
                 try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("No se generó ingrediente."); i.setIngredienteId(rs.getInt("ingrediente_id")); }
             }
             ajustarExistencia(con, i, i.getExistencia() == null ? java.math.BigDecimal.ZERO : i.getExistencia());
@@ -86,8 +88,9 @@ public class InventarioYRecetaDAO {
         java.math.BigDecimal diferencia=deseada.subtract(actual);
         if(diferencia.signum()==0)return;
         if(diferencia.signum()>0){
-            String sql="INSERT INTO lote_inventario (ingrediente_id,numero_lote,cantidad,unidad_medida_id,fecha_caducidad,creado_en) VALUES (?, ?, ?, ?, ?, NOW())";
-            try(PreparedStatement ps=con.prepareStatement(sql)){ps.setInt(1,i.getIngredienteId());ps.setString(2,"AJ-"+i.getIngredienteId()+"-"+System.currentTimeMillis());ps.setBigDecimal(3,diferencia);ps.setInt(4,i.getUnidadMedidaId());ps.setDate(5,i.getProximaCaducidad());ps.executeUpdate();}
+            int loteId = IdManual.siguiente(con, "lote_inventario", "lote_id");
+            String sql="INSERT INTO lote_inventario (lote_id,ingrediente_id,numero_lote,cantidad,unidad_medida_id,fecha_caducidad,creado_en) VALUES (?, ?, ?, ?, ?, ?, NOW())";
+            try(PreparedStatement ps=con.prepareStatement(sql)){ps.setInt(1,loteId);ps.setInt(2,i.getIngredienteId());ps.setString(3,"AJ-"+i.getIngredienteId()+"-"+System.currentTimeMillis());ps.setBigDecimal(4,diferencia);ps.setInt(5,i.getUnidadMedidaId());ps.setDate(6,i.getProximaCaducidad());ps.executeUpdate();}
             return;
         }
         java.math.BigDecimal retirar=diferencia.abs();
@@ -109,31 +112,35 @@ public class InventarioYRecetaDAO {
     }
 
     public boolean registrarLote(LoteInventario l) {
-        String sql = "INSERT INTO lote_inventario (ingrediente_id, numero_lote, cantidad, unidad_medida_id, fecha_caducidad, creado_en) VALUES (?, ?, ?, ?, ?, NOW())";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setObject(1, l.getIngredienteId(), Types.INTEGER);
-            ps.setString(2, l.getNumeroLote());
-            ps.setBigDecimal(3, l.getCantidad());
-            ps.setObject(4, l.getUnidadMedidaId(), Types.INTEGER);
-            ps.setDate(5, l.getFechaCaducidad());
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO lote_inventario (lote_id,ingrediente_id, numero_lote, cantidad, unidad_medida_id, fecha_caducidad, creado_en) VALUES (?, ?, ?, ?, ?, ?, NOW())";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "lote_inventario", "lote_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setObject(2, l.getIngredienteId(), Types.INTEGER);
+                ps.setString(3, l.getNumeroLote()); ps.setBigDecimal(4, l.getCantidad());
+                ps.setObject(5, l.getUnidadMedidaId(), Types.INTEGER); ps.setDate(6, l.getFechaCaducidad());
+                if (ps.executeUpdate() != 1) throw new SQLException("Lot insert failed.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean actualizarStockProducto(InventarioProducto inv) {
-        String sql = "UPDATE inventario_producto SET stock_disponible = ?, stock_minimo = ?, actualizado_en = NOW() WHERE producto_id = ?";
+        String sql = "INSERT INTO inventario_producto (producto_id,stock_disponible,stock_minimo,actualizado_en) VALUES (?,?,?,NOW()) "
+                + "ON CONFLICT (producto_id) DO UPDATE SET stock_disponible=EXCLUDED.stock_disponible, "
+                + "stock_minimo=EXCLUDED.stock_minimo, actualizado_en=NOW()";
         try (Connection con = Conexion.getConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, inv.getStockDisponible());
-            ps.setInt(2, inv.getStockMinimo());
-            ps.setInt(3, inv.getProductoId());
+            ps.setInt(1, inv.getProductoId());
+            ps.setInt(2, inv.getStockDisponible());
+            ps.setInt(3, inv.getStockMinimo());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean guardarRecetaCompleta(Receta r) {
-        String sqlReceta = "INSERT INTO receta (producto_id, rendimiento, tiempo_estimado_min) VALUES (?, ?, ?) RETURNING receta_id";
+        String sqlReceta = "INSERT INTO receta (receta_id,producto_id, rendimiento, tiempo_estimado_min) VALUES (?, ?, ?, ?)";
         String sqlIng = "INSERT INTO receta_ingrediente (receta_id, ingrediente_id, cantidad) VALUES (?, ?, ?)";
         String sqlPaso = "INSERT INTO paso_receta (receta_id, numero_paso, descripcion) VALUES (?, ?, ?)";
 
@@ -142,14 +149,11 @@ public class InventarioYRecetaDAO {
             con = Conexion.getConexion();
             con.setAutoCommit(false);
 
-            int recetaId = 0;
+            int recetaId = IdManual.siguiente(con, "receta", "receta_id");
             try (PreparedStatement ps = con.prepareStatement(sqlReceta)) {
-                ps.setObject(1, r.getProductoId(), Types.INTEGER);
-                ps.setObject(2, r.getRendimiento(), Types.INTEGER);
-                ps.setObject(3, r.getTiempoEstimadoMin(), Types.INTEGER);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) recetaId = rs.getInt(1);
-                }
+                ps.setInt(1, recetaId); ps.setObject(2, r.getProductoId(), Types.INTEGER);
+                ps.setObject(3, r.getRendimiento(), Types.INTEGER); ps.setObject(4, r.getTiempoEstimadoMin(), Types.INTEGER);
+                if (ps.executeUpdate() != 1) throw new SQLException("Recipe insert failed.");
             }
 
             if (r.getIngredientes() != null) {

@@ -6,6 +6,7 @@ package Dao;
 
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.DireccionCliente;
 import Modelos.DireccionEmpleado;
 import Modelos.DireccionProveedor;
@@ -46,21 +47,24 @@ public class DireccionYProveedorDAO {
     }
 
     public boolean insertarProveedor(Proveedor p) {
-        String sql = "INSERT INTO proveedor (nombre, contacto_nombre, contacto_ap_paterno, contacto_ap_materno, telefono, correo, notas) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING proveedor_id";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, CifradoAES.cifrar(p.getNombre()));
-            ps.setString(2, CifradoAES.cifrar(p.getContactoNombre()));
-            ps.setString(3, CifradoAES.cifrar(p.getContactoApPaterno()));
-            ps.setString(4, CifradoAES.cifrar(p.getContactoApMaterno()));
-            ps.setString(5, CifradoAES.cifrar(p.getTelefono()));
-            ps.setString(6, CifradoAES.cifrar(p.getCorreo()));
-            ps.setString(7, p.getNotas());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (!rs.next()) return false;
-                p.setProveedorId(rs.getInt("proveedor_id"));
-                return true;
+        String sql = "INSERT INTO proveedor (proveedor_id,nombre, contacto_nombre, contacto_ap_paterno, contacto_ap_materno, telefono, correo, notas) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "proveedor", "proveedor_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id);
+                ps.setString(2, CifradoAES.cifrar(p.getNombre()));
+                ps.setString(3, CifradoAES.cifrar(p.getContactoNombre()));
+                ps.setString(4, CifradoAES.cifrar(p.getContactoApPaterno()));
+                ps.setString(5, CifradoAES.cifrar(p.getContactoApMaterno()));
+                ps.setString(6, CifradoAES.cifrar(p.getTelefono()));
+                ps.setString(7, CifradoAES.cifrar(p.getCorreo()));
+                ps.setString(8, p.getNotas());
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó el proveedor.");
             }
+            con.commit();
+            p.setProveedorId(id);
+            return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
@@ -150,19 +154,23 @@ public class DireccionYProveedorDAO {
     }
 
     public boolean insertarDireccionCliente(DireccionCliente d) {
-        String sql = "INSERT INTO direccion_cliente (cliente_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, d.getClienteId());
-            ps.setString(2, CifradoAES.cifrar(d.getAlias()));
-            ps.setString(3, CifradoAES.cifrar(d.getCalle()));
-            ps.setString(4, CifradoAES.cifrar(d.getNumero()));
-            ps.setString(5, CifradoAES.cifrar(d.getColonia()));
-            ps.setString(6, CifradoAES.cifrar(d.getCiudad()));
-            ps.setString(7, CifradoAES.cifrar(d.getEstadoGeo()));
-            ps.setString(8, CifradoAES.cifrar(d.getCp()));
-            ps.setObject(9, d.getEsPrincipal(), Types.SMALLINT);
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO direccion_cliente (direccion_id,cliente_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "direccion_cliente", "direccion_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, d.getClienteId());
+                ps.setString(3, CifradoAES.cifrar(d.getAlias()));
+                ps.setString(4, CifradoAES.cifrar(d.getCalle()));
+                ps.setString(5, CifradoAES.cifrar(d.getNumero()));
+                ps.setString(6, CifradoAES.cifrar(d.getColonia()));
+                ps.setString(7, CifradoAES.cifrar(d.getCiudad()));
+                ps.setString(8, CifradoAES.cifrar(d.getEstadoGeo()));
+                ps.setString(9, CifradoAES.cifrar(d.getCp()));
+                ps.setObject(10, d.getEsPrincipal(), Types.SMALLINT);
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó la dirección del cliente.");
+            }
+            con.commit(); d.setDireccionId(id); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
@@ -184,36 +192,36 @@ public class DireccionYProveedorDAO {
     }
 
     public boolean insertarDireccionEmpleado(DireccionEmpleado d) {
-        String sql = "INSERT INTO direccion_empleado (empleado_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, d.getEmpleadoId());
-            ps.setString(2, CifradoAES.cifrar(d.getAlias()));
-            ps.setString(3, CifradoAES.cifrar(d.getCalle()));
-            ps.setString(4, CifradoAES.cifrar(d.getNumero()));
-            ps.setString(5, CifradoAES.cifrar(d.getColonia()));
-            ps.setString(6, CifradoAES.cifrar(d.getCiudad()));
-            ps.setString(7, CifradoAES.cifrar(d.getEstadoGeo()));
-            ps.setString(8, CifradoAES.cifrar(d.getCp()));
-            ps.setObject(9, d.getEsPrincipal(), Types.SMALLINT);
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO direccion_empleado (direccion_id,empleado_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "direccion_empleado", "direccion_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, d.getEmpleadoId());
+                ps.setString(3, CifradoAES.cifrar(d.getAlias())); ps.setString(4, CifradoAES.cifrar(d.getCalle()));
+                ps.setString(5, CifradoAES.cifrar(d.getNumero())); ps.setString(6, CifradoAES.cifrar(d.getColonia()));
+                ps.setString(7, CifradoAES.cifrar(d.getCiudad())); ps.setString(8, CifradoAES.cifrar(d.getEstadoGeo()));
+                ps.setString(9, CifradoAES.cifrar(d.getCp())); ps.setObject(10, d.getEsPrincipal(), Types.SMALLINT);
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó la dirección del empleado.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
     public boolean insertarDireccionProveedor(DireccionProveedor d) {
-        String sql = "INSERT INTO direccion_proveedor (proveedor_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
-        try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, d.getProveedorId());
-            ps.setString(2, CifradoAES.cifrar(d.getAlias()));
-            ps.setString(3, CifradoAES.cifrar(d.getCalle()));
-            ps.setString(4, CifradoAES.cifrar(d.getNumero()));
-            ps.setString(5, CifradoAES.cifrar(d.getColonia()));
-            ps.setString(6, CifradoAES.cifrar(d.getCiudad()));
-            ps.setString(7, CifradoAES.cifrar(d.getEstadoGeo()));
-            ps.setString(8, CifradoAES.cifrar(d.getCp()));
-            ps.setObject(9, d.getEsPrincipal(), Types.SMALLINT);
-            return ps.executeUpdate() > 0;
+        String sql = "INSERT INTO direccion_proveedor (direccion_id,proveedor_id, alias, calle, numero, colonia, ciudad, estado_geo, cp, es_principal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "direccion_proveedor", "direccion_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, d.getProveedorId());
+                ps.setString(3, CifradoAES.cifrar(d.getAlias())); ps.setString(4, CifradoAES.cifrar(d.getCalle()));
+                ps.setString(5, CifradoAES.cifrar(d.getNumero())); ps.setString(6, CifradoAES.cifrar(d.getColonia()));
+                ps.setString(7, CifradoAES.cifrar(d.getCiudad())); ps.setString(8, CifradoAES.cifrar(d.getEstadoGeo()));
+                ps.setString(9, CifradoAES.cifrar(d.getCp())); ps.setObject(10, d.getEsPrincipal(), Types.SMALLINT);
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó la dirección del proveedor.");
+            }
+            con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 }

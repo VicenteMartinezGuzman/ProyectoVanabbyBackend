@@ -2,6 +2,7 @@ package Dao;
 
 import ConexionDB.CifradoAES;
 import ConexionDB.Conexion;
+import ConexionDB.IdManual;
 import Modelos.Envio;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -40,11 +41,17 @@ public class EnvioDAO {
     }
 
     public boolean insertar(Envio e) {
-        String sql = "INSERT INTO envio (pedido_id,direccion_id,empleado_id,costo_envio,fecha_salida,fecha_entrega_real,notas) VALUES (?,?,?,?,?,?,?)";
-        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, e.getPedidoId()); ps.setInt(2, e.getDireccionId()); ps.setObject(3, e.getEmpleadoId(), Types.INTEGER);
-            ps.setBigDecimal(4, e.getCostoEnvio()); ps.setTimestamp(5, e.getFechaSalida()); ps.setTimestamp(6, e.getFechaEntregaReal()); ps.setString(7, e.getNotas());
-            return ps.executeUpdate() == 1;
+        String sql = "INSERT INTO envio (envio_id,pedido_id,direccion_id,empleado_id,costo_envio,fecha_salida,fecha_entrega_real,notas) VALUES (?,?,?,?,?,?,?,?)";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            int id = IdManual.siguiente(con, "envio", "envio_id");
+            try (PreparedStatement ps = con.prepareStatement(sql)) {
+                ps.setInt(1, id); ps.setInt(2, e.getPedidoId()); ps.setInt(3, e.getDireccionId()); ps.setObject(4, e.getEmpleadoId(), Types.INTEGER);
+                ps.setBigDecimal(5, e.getCostoEnvio()); ps.setTimestamp(6, e.getFechaSalida()); ps.setTimestamp(7, e.getFechaEntregaReal()); ps.setString(8, e.getNotas());
+                if (ps.executeUpdate() != 1) throw new SQLException("No se insertó el envío.");
+            }
+            con.commit();
+            return true;
         } catch (SQLException ex) { ex.printStackTrace(); return false; }
     }
 
