@@ -130,7 +130,7 @@ public class DireccionYProveedorDAO {
                     d.setAlias(CifradoAES.descifrar(rs.getString("alias"))); d.setCalle(CifradoAES.descifrar(rs.getString("calle")));
                     d.setNumero(CifradoAES.descifrar(rs.getString("numero"))); d.setColonia(CifradoAES.descifrar(rs.getString("colonia")));
                     d.setCiudad(CifradoAES.descifrar(rs.getString("ciudad"))); d.setEstadoGeo(CifradoAES.descifrar(rs.getString("estado_geo")));
-                    d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal((Short) rs.getObject("es_principal")); lista.add(d);
+                    d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal(leerEsPrincipal(rs)); lista.add(d);
                 }
             }
         } catch (SQLException e) { e.printStackTrace(); }
@@ -164,7 +164,7 @@ public class DireccionYProveedorDAO {
                     d.setCiudad(CifradoAES.descifrar(rs.getString("ciudad")));
                     d.setEstadoGeo(CifradoAES.descifrar(rs.getString("estado_geo")));
                     d.setCp(CifradoAES.descifrar(rs.getString("cp")));
-                    d.setEsPrincipal((Short) rs.getObject("es_principal"));
+                    d.setEsPrincipal(leerEsPrincipal(rs));
                     lista.add(d);
                 }
             }
@@ -181,7 +181,7 @@ public class DireccionYProveedorDAO {
                 d.setAlias(CifradoAES.descifrar(rs.getString("alias"))); d.setCalle(CifradoAES.descifrar(rs.getString("calle")));
                 d.setNumero(CifradoAES.descifrar(rs.getString("numero"))); d.setColonia(CifradoAES.descifrar(rs.getString("colonia")));
                 d.setCiudad(CifradoAES.descifrar(rs.getString("ciudad"))); d.setEstadoGeo(CifradoAES.descifrar(rs.getString("estado_geo")));
-                d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal((Short) rs.getObject("es_principal")); lista.add(d);
+                d.setCp(CifradoAES.descifrar(rs.getString("cp"))); d.setEsPrincipal(leerEsPrincipal(rs)); lista.add(d);
             }
         } catch (SQLException e) { e.printStackTrace(); }
         return lista;
@@ -257,5 +257,24 @@ public class DireccionYProveedorDAO {
             }
             con.commit(); return true;
         } catch (SQLException e) { e.printStackTrace(); return false; }
+    }
+
+    /** Lee es_principal sin asumir el tipo Java concreto elegido por el driver JDBC. */
+    private Short leerEsPrincipal(ResultSet rs) throws SQLException {
+        Object valor = rs.getObject("es_principal");
+        if (valor == null) return null;
+        if (valor instanceof Number numero) return numero.shortValue();
+        if (valor instanceof Boolean booleano) return (short) (booleano ? 1 : 0);
+        if (valor instanceof String texto) {
+            String normalizado = texto.trim();
+            if (normalizado.equalsIgnoreCase("true") || normalizado.equalsIgnoreCase("t")) return (short) 1;
+            if (normalizado.equalsIgnoreCase("false") || normalizado.equalsIgnoreCase("f")) return (short) 0;
+            try {
+                return Short.valueOf(normalizado);
+            } catch (NumberFormatException e) {
+                throw new SQLException("Valor no reconocido en es_principal.", e);
+            }
+        }
+        throw new SQLException("Tipo JDBC no reconocido para es_principal: " + valor.getClass().getName());
     }
 }
