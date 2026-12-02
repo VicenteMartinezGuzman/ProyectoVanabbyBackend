@@ -79,9 +79,43 @@ public class DireccionYProveedorDAO {
     }
 
     public boolean eliminarProveedor(int id) {
-        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement("DELETE FROM proveedor WHERE proveedor_id=?")) {
-            ps.setInt(1, id); return ps.executeUpdate() == 1;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+        String borrarDirecciones = "DELETE FROM direccion_proveedor WHERE proveedor_id=?";
+        String borrarProveedor = "DELETE FROM proveedor WHERE proveedor_id=?";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            try {
+                // Las direcciones dependen del proveedor. Borrarlas primero evita
+                // que su clave foránea impida eliminar un proveedor sin compras.
+                try (PreparedStatement ps = con.prepareStatement(borrarDirecciones)) {
+                    ps.setInt(1, id);
+                    ps.executeUpdate();
+                }
+
+                int eliminados;
+                try (PreparedStatement ps = con.prepareStatement(borrarProveedor)) {
+                    ps.setInt(1, id);
+                    eliminados = ps.executeUpdate();
+                }
+
+                if (eliminados != 1) {
+                    con.rollback();
+                    return false;
+                }
+
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public List<DireccionProveedor> listarDireccionesProveedor(int proveedorId) {
