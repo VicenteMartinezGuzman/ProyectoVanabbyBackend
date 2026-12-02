@@ -50,8 +50,8 @@ public class Conexion {
         // ConfiguraciÃ³n del Pool de conexiones
         // Database connection pool settings
         // Parallel API requests can exhaust a single connection and time out.
-        config.setMaximumPoolSize(5);      // Maximum simultaneous connections
-        config.setMinimumIdle(2);           // Idle connections kept ready
+        config.setMaximumPoolSize(2);      // Maximum simultaneous connections
+        config.setMinimumIdle(1);           // Idle connections kept ready
         config.setIdleTimeout(30000);       // Libera conexiones inactivas tras 30 segundos
         config.setConnectionTimeout(10000); // Tiempo mÃ¡ximo de espera (10s) si el pool estÃ¡ lleno
 
