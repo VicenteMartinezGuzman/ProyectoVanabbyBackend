@@ -31,12 +31,32 @@ public class ClienteServlet extends BaseServlet {
         List<Map<String, Object>> salida = new ArrayList<>();
         for (Cliente c : dao.listar()) {
             List<Map<String, Object>> dirs = new ArrayList<>();
-            for (DireccionCliente d : direcciones.listarDireccionesCliente(c.getClienteId())) dirs.add(direccionJson(d));
+            List<DireccionCliente> direccionesCliente = direcciones.listarDireccionesCliente(c.getClienteId());
+            DireccionCliente principal = null;
+            for (DireccionCliente d : direccionesCliente) {
+                dirs.add(direccionJson(d));
+                if (principal == null && d.getEsPrincipal() != null && d.getEsPrincipal() == 1) principal = d;
+            }
+            if (principal == null && !direccionesCliente.isEmpty()) principal = direccionesCliente.get(0);
+
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("cliente_id", c.getClienteId()); fila.put("nombre", c.getNombre());
             fila.put("ap_paterno", c.getApPaterno()); fila.put("ap_materno", c.getApMaterno());
             fila.put("telefono", c.getTelefono()); fila.put("correo", c.getCorreo());
             fila.put("creado_en", c.getCreadoEn()); fila.put("direcciones", dirs);
+
+            // El formulario de Pedidos consume aliases camelCase y una dirección principal plana.
+            // Se conservan también las claves originales snake_case para los otros consumidores.
+            fila.put("clienteId", c.getClienteId());
+            fila.put("apPaterno", c.getApPaterno());
+            fila.put("apMaterno", c.getApMaterno());
+            fila.put("direccionId", principal == null ? null : principal.getDireccionId());
+            fila.put("calle", principal == null ? null : principal.getCalle());
+            fila.put("numero", principal == null ? null : principal.getNumero());
+            fila.put("colonia", principal == null ? null : principal.getColonia());
+            fila.put("ciudad", principal == null ? null : principal.getCiudad());
+            fila.put("estadoGeo", principal == null ? null : principal.getEstadoGeo());
+            fila.put("cp", principal == null ? null : principal.getCp());
             salida.add(fila);
         }
         enviarJson(res, 200, salida);

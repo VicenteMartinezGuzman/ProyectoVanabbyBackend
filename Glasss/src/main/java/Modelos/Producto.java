@@ -21,6 +21,7 @@ public class Producto {
     private BigDecimal precio;
     private Integer tiempoPreparacionMin;
     private Timestamp creadoEn;
+    private InventarioProducto inventario_producto;
 
     public Producto() {
     }
@@ -95,5 +96,13 @@ public class Producto {
 
     public void setCreadoEn(Timestamp creadoEn) {
         this.creadoEn = creadoEn;
+    }
+
+    public InventarioProducto getInventario_producto() {
+        return inventario_producto;
+    }
+
+    public void setInventario_producto(InventarioProducto inventario_producto) {
+        this.inventario_producto = inventario_producto;
     }
 }

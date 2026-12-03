@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
 package Modelos;
+import com.google.gson.annotations.SerializedName;
 import java.sql.Timestamp;
 /**
  *
@@ -10,10 +11,15 @@ import java.sql.Timestamp;
  */
 public class InventarioProducto {
 
+    @SerializedName(value = "inv_producto_id", alternate = {"invProductoId"})
     private int invProductoId;
+    @SerializedName(value = "producto_id", alternate = {"productoId"})
     private int productoId; // FK -> producto
+    @SerializedName(value = "stock_disponible", alternate = {"stockDisponible"})
     private int stockDisponible;
+    @SerializedName(value = "stock_minimo", alternate = {"stockMinimo"})
     private int stockMinimo;
+    @SerializedName(value = "actualizado_en", alternate = {"actualizadoEn"})
     private Timestamp actualizadoEn;
 
     public InventarioProducto() {

@@ -37,6 +37,8 @@ public class InventarioRecetaServlet extends BaseServlet {
             } catch (NumberFormatException e) {
                 enviarMensaje(res, 400, false, "ID de ingrediente inválido.");
             }
+        } else if ("/stock-producto".equals(ruta)) {
+            enviarJson(res, 200, dao.listarStockProductos());
         } else {
             enviarMensaje(res, 404, false, "Ruta no encontrada.");
         }

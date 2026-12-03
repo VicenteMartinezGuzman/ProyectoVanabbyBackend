@@ -126,17 +126,75 @@ public class InventarioYRecetaDAO {
         } catch (SQLException e) { e.printStackTrace(); return false; }
     }
 
-    public boolean actualizarStockProducto(InventarioProducto inv) {
-        String sql = "INSERT INTO inventario_producto (producto_id,stock_disponible,stock_minimo,actualizado_en) VALUES (?,?,?,NOW()) "
-                + "ON CONFLICT (producto_id) DO UPDATE SET stock_disponible=EXCLUDED.stock_disponible, "
-                + "stock_minimo=EXCLUDED.stock_minimo, actualizado_en=NOW()";
+    public List<InventarioProducto> listarStockProductos() {
+        List<InventarioProducto> lista = new ArrayList<>();
+        String sql = "SELECT inv_producto_id,producto_id,stock_disponible,stock_minimo,actualizado_en "
+                + "FROM inventario_producto ORDER BY producto_id";
         try (Connection con = Conexion.getConexion();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, inv.getProductoId());
-            ps.setInt(2, inv.getStockDisponible());
-            ps.setInt(3, inv.getStockMinimo());
-            return ps.executeUpdate() > 0;
-        } catch (SQLException e) { e.printStackTrace(); return false; }
+             PreparedStatement ps = con.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                InventarioProducto inv = new InventarioProducto();
+                inv.setInvProductoId(rs.getInt("inv_producto_id"));
+                inv.setProductoId(rs.getInt("producto_id"));
+                inv.setStockDisponible(rs.getInt("stock_disponible"));
+                inv.setStockMinimo(rs.getInt("stock_minimo"));
+                inv.setActualizadoEn(rs.getTimestamp("actualizado_en"));
+                lista.add(inv);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return lista;
+    }
+
+    public boolean actualizarStockProducto(InventarioProducto inv) {
+        if (inv == null || inv.getProductoId() <= 0
+                || inv.getStockDisponible() < 0 || inv.getStockMinimo() < 0) return false;
+
+        String bloquearProducto = "SELECT pg_advisory_xact_lock(hashtext(?))";
+        String actualizar = "UPDATE inventario_producto SET stock_disponible=?, stock_minimo=?, actualizado_en=NOW() WHERE producto_id=?";
+        String insertar = "INSERT INTO inventario_producto (inv_producto_id,producto_id,stock_disponible,stock_minimo,actualizado_en) VALUES (?,?,?,?,NOW())";
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            try {
+                // Serializa escrituras concurrentes del mismo producto sin exigir
+                // una restricción UNIQUE sobre producto_id.
+                try (PreparedStatement ps = con.prepareStatement(bloquearProducto)) {
+                    ps.setString(1, "glasss:inventario-producto:" + inv.getProductoId());
+                    ps.execute();
+                }
+
+                int actualizados;
+                try (PreparedStatement ps = con.prepareStatement(actualizar)) {
+                    ps.setInt(1, inv.getStockDisponible());
+                    ps.setInt(2, inv.getStockMinimo());
+                    ps.setInt(3, inv.getProductoId());
+                    actualizados = ps.executeUpdate();
+                }
+
+                if (actualizados == 0) {
+                    int id = IdManual.siguiente(con, "inventario_producto", "inv_producto_id");
+                    try (PreparedStatement ps = con.prepareStatement(insertar)) {
+                        ps.setInt(1, id);
+                        ps.setInt(2, inv.getProductoId());
+                        ps.setInt(3, inv.getStockDisponible());
+                        ps.setInt(4, inv.getStockMinimo());
+                        if (ps.executeUpdate() != 1) throw new SQLException("No se insertó el inventario del producto.");
+                    }
+                    inv.setInvProductoId(id);
+                }
+
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                try { con.rollback(); } catch (SQLException rollbackError) { e.addSuppressed(rollbackError); }
+                throw e;
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public boolean guardarRecetaCompleta(Receta r) {
