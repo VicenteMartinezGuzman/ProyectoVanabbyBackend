@@ -66,7 +66,12 @@ public class InventarioYRecetaDAO {
                 try (ResultSet rs = ps.executeQuery()) { if (!rs.next()) throw new SQLException("No se generó ingrediente."); i.setIngredienteId(rs.getInt("ingrediente_id")); }
             }
             ajustarExistencia(con, i, i.getExistencia() == null ? java.math.BigDecimal.ZERO : i.getExistencia());
-            con.commit(); con.close(); con = null; return buscarIngrediente(i.getIngredienteId());
+            con.commit();
+            // Responder con el ingrediente que acaba de guardarse. Evita marcar
+            // como fallida la operación por una segunda consulta posterior al commit.
+            if (i.getExistencia() == null) i.setExistencia(java.math.BigDecimal.ZERO);
+            if (i.getExistencia().signum() == 0) i.setProximaCaducidad(null);
+            return i;
         } catch (SQLException e) { if(con!=null)try{con.rollback();}catch(SQLException ignored){} e.printStackTrace(); return null; }
         finally { if(con!=null)try{con.setAutoCommit(true);con.close();}catch(SQLException ignored){} }
     }

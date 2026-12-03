@@ -20,6 +20,13 @@ import java.util.List;
  */
 public class ClienteDAO {
 
+    public enum ResultadoEliminacion {
+        ELIMINADO,
+        NO_ENCONTRADO,
+        RELACIONADO,
+        ERROR
+    }
+
     public List<Cliente> listar() {
         List<Cliente> lista = new ArrayList<>();
         String sql = "SELECT * FROM cliente ORDER BY cliente_id ASC";
@@ -103,14 +110,43 @@ public class ClienteDAO {
         }
     }
 
-    public boolean eliminar(int id) {
-        String sql = "DELETE FROM cliente WHERE cliente_id=?";
-        try (Connection con = Conexion.getConexion(); PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            return ps.executeUpdate() > 0;
+    public ResultadoEliminacion eliminar(int id) {
+        try (Connection con = Conexion.getConexion()) {
+            con.setAutoCommit(false);
+            try {
+                // Retirar primero las direcciones dependientes; si el cliente tiene
+                // pedidos/ventas asociados, el DELETE del cliente fallará y se revierte todo.
+                try (PreparedStatement ps = con.prepareStatement(
+                        "DELETE FROM direccion_cliente WHERE cliente_id=?")) {
+                    ps.setInt(1, id);
+                    ps.executeUpdate();
+                }
+
+                int eliminados;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "DELETE FROM cliente WHERE cliente_id=?")) {
+                    ps.setInt(1, id);
+                    eliminados = ps.executeUpdate();
+                }
+
+                if (eliminados == 0) {
+                    con.rollback();
+                    return ResultadoEliminacion.NO_ENCONTRADO;
+                }
+
+                con.commit();
+                return ResultadoEliminacion.ELIMINADO;
+            } catch (SQLException e) {
+                try { con.rollback(); } catch (SQLException rollbackError) { e.addSuppressed(rollbackError); }
+                if ("23503".equals(e.getSQLState())) {
+                    e.printStackTrace();
+                    return ResultadoEliminacion.RELACIONADO;
+                }
+                throw e;
+            }
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
+            return ResultadoEliminacion.ERROR;
         }
     }
 }

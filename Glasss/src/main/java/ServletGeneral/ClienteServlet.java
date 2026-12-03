@@ -91,8 +91,12 @@ public class ClienteServlet extends BaseServlet {
     @Override protected void doDelete(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Integer id = obtenerIdDeRuta(req);
         if (id == null) { enviarMensaje(res, 400, false, "Indica el ID en la URL (ej. /api/clientes/5)."); return; }
-        if (dao.eliminar(id)) enviarJson(res, 200, Map.of("ok", true, "mensaje", "Cliente eliminado.", "id", id));
-        else enviarMensaje(res, 404, false, "Cliente no encontrado o relacionado con otros registros.");
+        switch (dao.eliminar(id)) {
+            case ELIMINADO -> enviarJson(res, 200, Map.of("ok", true, "mensaje", "Cliente eliminado.", "id", id));
+            case NO_ENCONTRADO -> enviarMensaje(res, 404, false, "Cliente no encontrado.");
+            case RELACIONADO -> enviarMensaje(res, 409, false, "No se puede eliminar el cliente porque está relacionado con pedidos u otros registros.");
+            case ERROR -> enviarMensaje(res, 500, false, "Ocurrió un error al eliminar el cliente.");
+        }
     }
 
     @Override protected void doPatch(HttpServletRequest req, HttpServletResponse res) throws IOException {
